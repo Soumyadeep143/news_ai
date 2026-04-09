@@ -1,0 +1,22 @@
+# Production Docker Compose with Render/AWS overrides
+
+version: '3.8'
+
+services:
+  frontend:
+    environment:
+      NEXT_PUBLIC_API_URL: $NEXT_PUBLIC_API_URL
+  
+  backend:
+    environment:
+      DATABASE_URL: $DATABASE_URL
+      CELERY_BROKER_URL: $CELERY_BROKER_URL
+      JWT_SECRET: $JWT_SECRET
+      OPENAI_API_KEY: $OPENAI_API_KEY
+      ANTHROPIC_API_KEY: $ANTHROPIC_API_KEY
+
+  postgres:
+    volumes: []  # Use managed database in production
+
+  redis:
+    volumes: []  # Use managed cache in production

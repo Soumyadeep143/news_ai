@@ -1,0 +1,13 @@
+[env]
+primary-region = "SFO"
+app = "ai-news-dashboard"
+
+[[services]]
+internal_port = 8000
+protocol = "tcp"
+auto_expose = true
+
+[[services]]
+internal_port = 3000
+protocol = "tcp"
+auto_expose = true

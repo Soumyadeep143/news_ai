@@ -1,0 +1,25 @@
+services:
+  web:
+    build: ./frontend
+    plan: free
+
+  api:
+    build: ./backend
+    plan: free
+    env:
+      DATABASE_URL: postgresql://...
+      CELERY_BROKER_URL: redis://...
+
+  worker:
+    build: 
+      dockerfile: Dockerfile.worker
+    plan: free
+    env:
+      DATABASE_URL: postgresql://...
+
+databases:
+  postgres:
+    version: "15"
+
+  redis:
+    version: "7"
