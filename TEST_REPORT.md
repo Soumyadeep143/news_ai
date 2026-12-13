@@ -97,3 +97,23 @@ The lesson is not "distrust Playwright". It is that a framework's default
 readiness check is also an assumption about the page, and a page that re-renders
 on a timer breaks that assumption silently. When a click fails, measure what is
 under the point before changing the layout.
+
+## State after 14 December 2026
+
+Backend: `./.venv/bin/python -m pytest -q` -> **56 passed, 5 skipped**. The five skips are the durable-corpus
+tests, which need `NEWS_PG_URL`; with it set they run against the live database and pass.
+
+Frontend against the live URL: `BASE_URL=https://ai-news-soumyadeep.vercel.app npx playwright test` ->
+**38 passed, 1 failed**. The failure is real and named: `home has no horizontal overflow at 1024x768`,
+received 38, expected <= 1.
+
+New tests this evening, each written to fail on the code it was meant to catch:
+
+- `tests/test_summary_quality.py` - the publisher footer stripped from a dek, a footer past the 300-character
+  cut, a generic AI blurb rejected under an unrelated headline, the lead article's own paraphrase kept, and the
+  footer-tail case still yielding no footer.
+- `tests/test_source_terms.py` - every source declares terms; a body field is rejected; an over-long summary is
+  rejected; a real RSS shape carrying `<content:encoded>` comes out as a summary-only row; an http image is
+  upgraded to https on the way in.
+- `tests/test_durable_corpus.py` - a rebuild prunes clusters it no longer produces, asserted against a
+  recording stub because a real write with a small cluster list would delete the corpus.

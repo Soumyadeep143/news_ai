@@ -63,3 +63,31 @@ ingest.run_ingest ──► relevance filter ──► normalise ──► SQLit
 - Nothing keeps the instance warm. The scheduler lives inside the process, so a slept instance polls only
   after it wakes.
 - The corpus is rebuilt from the feeds on every cold start: the disk is not persistent on the free plan.
+
+## The durable corpus (14 December 2026)
+
+The line above - "the corpus is rebuilt from the feeds on every cold start" - is no longer how reads work.
+
+```
+ingest.run_ingest ──► SQLite (cache) ──► pg.write_corpus ──► Postgres, schema `news`
+                                                              articles + clusters (payload JSONB)
+/api/stories ──► pg.stories() first, loudly ──► SQLite cache only if Postgres fails ──► snapshot last
+```
+
+- A cold container with an empty disk answers from Postgres immediately: measured `{"source":"durable","total":246}`
+  with the local database emptied first, which is the test that governs this path.
+- The write is one transaction. Clusters the rebuild no longer produces are deleted, because upserting alone left
+  dissolved stories on the page: the corpus read 248 when the rebuild produced 246.
+- Articles carry the cluster they belong to, so the durable store can say which articles make up a story.
+- `app/corpus_snapshot.json` remains the last line of defence for the seconds before the first query, marked
+  stale with its capture time, and refreshed with `python -m app.snapshot --from <api>`.
+
+## Source terms, enforced
+
+Each source declares what may be taken (`app/feeds.py`: fields, summary length, `full_text: false`) and
+`ingest.enforce_terms` checks every article on the way in. A feed that ships a whole body, or an article that
+grows a field outside the record, raises instead of reaching the page. Google's blog feed is recorded as the
+case where the description is the image's alt text.
+
+Images are upgraded to https at ingest (`secure_image_url`). 13 of 57 image URLs on the front page arrived as
+http on an https page, which the browser blocks; 12 of those 13 hosts serve the same image over https.

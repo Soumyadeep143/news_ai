@@ -149,3 +149,20 @@ container.
 
 Tests: 30 pass. The image route must redirect rather than decode, it must refuse private hosts, and `images.py`
 must not come back.
+
+## 14 December 2026
+
+Backend commits live on Render, deployed by the push itself, in order: `efe9efb`, `23f8656`, `5d43820`,
+`5a1e23a`, `f5665df`, `2957b39`, `e8fb0cf`, `54cb393`, `ee456de`, `06726aa`, `eec1a1c`, `c571173`, `6b1bfff`,
+`b8043ed`, `a9eeeab`, `da98fce`. The last boot ingest on that build: 31 feeds ok, 0 failed, 246 clusters, 246
+durable clusters, no durable error, peak container 128 MB.
+
+Held, committed locally and not pushed: `79010e6`, `33724d5`, `b5b8878`, `4886979`.
+
+**A limit worth knowing before the next push-heavy night.** Vercel's Hobby plan allows 100 deployments per day,
+and that budget is **account-wide, not per project**: the limits page lists "Deployments Created per Day | 100 |
+6000 | Custom" in the plan comparison table, the same table as "Projects | 200", while the per-project limits
+(cron jobs, deploy hooks, disk) are a separate section. This account runs ten projects, so a busy night on all
+of them exhausts one shared budget. When it is gone the API answers payment_required with "more than 100, code:
+api-deployments-free-per-day", and no retry helps. The fix is fewer deployments, not faster retries: batch a
+night's work into one push.

@@ -73,3 +73,25 @@ The last defect this caught was a dead `media.wired.com` image on a story card. 
 proxy now retires a URL it cannot fetch from the `articles` and `clusters` rows (so it is never requested
 again and the card falls back to the typographic tile), and the warm pass now pre-encodes the images of the
 stories on the first screen of both orderings rather than the newest sixty articles.
+
+## Twelve viewports, run 14 December 2026 against the live URL
+
+`BASE_URL=https://ai-news-soumyadeep.vercel.app npx playwright test` -> 38 passed, 1 failed.
+
+| Viewport | Result |
+| --- | --- |
+| 320x568, 360x800, 375x812, 390x844, 430x932 | pass |
+| 600x960, 768x1024, 1280x800, 1366x768, 1440x900, 1920x1080 | pass |
+| **1024x768** | **fail: 38 px of horizontal overflow** |
+
+Cause: the lead headline ended in `(Connie Loizos/TechCrunch)`, a single token 484 px wide inside a 405 px
+column, with no break opportunity in it. One viewport out of twelve, and no other viewport showed it.
+
+Two changes follow, both committed and not yet deployed: `overflow-wrap: break-word` on `.lead__title` so a
+long token can break when the line cannot fit, and the publisher credit rendered at 0.58em in the muted ink on
+one line. The second is the better fix - at 1024 the same headline drops from fourteen lines to nine - and it
+leaves the publisher's words untouched.
+
+One failure earlier in the same run was a harness defect, not a page defect: the story-page test clicked the
+centre of the link's bounding box, and a headline wrapping to fourteen lines has that centre in the gap between
+two lines, so the click landed on the heading rather than the link. It now clicks the first line box.

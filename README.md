@@ -1,7 +1,7 @@
 # Signal — AI news, clustered by story
 
-**Live:** https://ai-news-dashboard-soumyadeep143s-projects.vercel.app
-**API:** https://signal-news-api.onrender.com/health · **Method page:** /method
+**Live:** https://ai-news-soumyadeep.vercel.app
+**API:** https://signal-news-api-7sjp.onrender.com/health · **Method page:** /method
 
 Ten outlets covering one launch should read as one story with ten sources, not ten rows in a feed.
 Signal reads 31 public RSS/Atom feeds, clusters the articles that describe the same event, and shows
@@ -96,3 +96,18 @@ backend/   FastAPI + SQLite: ingestion, clustering, evaluation, API
 frontend/  Vite + React + TypeScript: the reader
 docs/      deploy notes and screenshots
 ```
+
+## State after 14 December 2026
+
+- The corpus is durable in Postgres (`news` schema): a cold container reads 246 stories instead of
+  re-ingesting first. SQLite on the container is a cache and `app/corpus_snapshot.json` is the fallback for
+  the seconds before the first query, always marked with its capture time.
+- 230 of 246 stories carry a dek. The 16 that do not are stories whose publisher wrote no sentence: the
+  feeds publish one-liners ("Thanks, AI") or the image's alt text ("A barn in a grass field"). No dek is
+  invented and none is borrowed from another story.
+- A dek must agree with the headline it sits under. The lead article's own blurb is always allowed; another
+  member's blurb must share at least two terms and a quarter of the headline's terms, judged on the text the
+  reader actually sees.
+- Each source's terms are declared in `app/feeds.py` and enforced in `app/ingest.py`: headline, the feed's own
+  short summary, the publisher's image, the link, the publication time. No article body is stored or served.
+- `python -m app.snapshot --from https://signal-news-api-7sjp.onrender.com` refreshes the shipped snapshot.
