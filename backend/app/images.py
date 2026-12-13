@@ -45,7 +45,7 @@ MEMORY_BUDGET = 4 * 1024 * 1024
 # those could hold a full original plus a decoded bitmap. Two at a time is what
 # the 512 MB container can hold; the rest wait for a slot instead of decoding in
 # parallel. This is the bound the ingest path had and the reader path did not.
-CONCURRENCY = max(1, int(os.environ.get("NEWS_IMAGE_CONCURRENCY", "2")))
+CONCURRENCY = max(1, int(os.environ.get("NEWS_IMAGE_CONCURRENCY", "1")))
 _slots = threading.BoundedSemaphore(CONCURRENCY)
 SLOT_WAIT_SECONDS = float(os.environ.get("NEWS_IMAGE_SLOT_WAIT", "20"))
 
@@ -213,7 +213,7 @@ def fetch_and_encode(url: str, width: int) -> Tuple[bytes, str]:
 # process: three bursts of twenty-four images walked the container from 188 MB to
 # 512 MB without a single concurrent decode over the limit. Past this point the
 # heap is handed back to the kernel after each image.
-TRIM_THRESHOLD_MB = float(os.environ.get("NEWS_IMAGE_TRIM_THRESHOLD_MB", "300"))
+TRIM_THRESHOLD_MB = float(os.environ.get("NEWS_IMAGE_TRIM_THRESHOLD_MB", "220"))
 
 _peak_container_mb = 0.0
 
