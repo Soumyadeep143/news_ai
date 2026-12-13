@@ -27,20 +27,24 @@ the real fix and is not done.
 
 Not done yet: the frontend has no committed browser test.
 
-## 19:15 IST — frontend deploy blocker, named
+## 19:15 IST — frontend deploy blocker (cause corrected at 19:22 IST)
 
-The Vercel project `ai-news-dashboard` had git deployments switched off at the project level
-(`gitProviderOptions.createDeployments = "disabled"`, `disableRepositoryDispatchEvents = true`) and the GitHub
-repository `Soumyadeep143/news_ai` has no webhooks at all, so a push never reaches Vercel. That is why
-commits `fe62469` (failure banner, retry) and `b371774` (ten stories on the first page below 640 px,
-one-line deks, cold-start message) are pushed but not live; the live frontend remains `3bd7db7`.
+Commits `fe62469` (failure banner, retry) and `b371774` (ten stories on the first page below 640 px, one-line
+deks, cold-start message) are pushed but not live; the live frontend is `3bd7db7`.
 
-I enabled git deployments on the project at 19:14 IST and pushed an empty commit (`67ebd8d`). No deployment
-was created, which points at the missing Vercel GitHub App installation rather than a setting:
+My first reading was wrong. I saw `createDeployments: "disabled"` on the project and no webhooks on the
+repository and concluded the Vercel GitHub App was missing. Both are normal: a correctly installed app uses
+installation-level webhooks, not per-repository ones, and another project on this account deployed with the
+same flag in place.
 
-- Fix: install the Vercel GitHub App for `Soumyadeep143/news_ai` (github.com/apps/vercel), or reconnect the
-  project's git integration in the Vercel dashboard. Pushes then deploy with no API call.
-- Fallback: the deployment allowance resets at 18:46 IST on 14 December; one API deploy then.
+The real cause is the Hobby plan's 100-deployments-per-day cap, confirmed from the Vercel API: 105 deployments
+in the trailing 24 hours, 100 of them since 16:08 IST on 13 December. The 100th was created at 19:13:48 IST.
+Every push after that creates no deployment record at all, which is exactly what a push that produced nothing
+looks like.
+
+What unblocks it: nothing on our side. The first slot frees at 16:08 IST on 14 December, 24 hours after the
+100th-newest deployment of the window, and slots free progressively after that. Plan: push once from
+mid-afternoon on 14 December and verify against the bundle hash that is actually live. No manual deploys.
 
 Backend deploys are unaffected: Render's GitHub App is installed, so pushes to `main` deploy the API.
 Current API: `861c018` live, no `server_failed` event since 13:21:24Z (checked 19:15 IST), health 200 on three
