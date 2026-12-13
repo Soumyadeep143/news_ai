@@ -67,3 +67,19 @@ def test_cluster_ids_are_stable_for_the_same_members():
     first = cluster_articles(rows)[0]["id"]
     second = cluster_articles(list(reversed(rows)))[0]["id"]
     assert first == second
+
+
+def test_story_identity_survives_a_new_outlet_joining():
+    first = [
+        article(1, "Nvidia warns investors about chip smuggling", "wired", 9),
+        article(2, "Nvidia warns investors of smuggling risks", "cnbc", 10),
+    ]
+    later = first + [article(3, "Nvidia flags chip smuggling risk to investors", "techcrunch", 11)]
+    for row in later:
+        row["canonical_url"] = f"https://example.com/{row['id']}"
+    for row in first:
+        row["canonical_url"] = f"https://example.com/{row['id']}"
+    early_id = cluster_articles(first)[0]["id"]
+    grown = max(cluster_articles(later), key=lambda cluster: cluster["source_count"])
+    assert grown["source_count"] == 3
+    assert grown["id"] == early_id

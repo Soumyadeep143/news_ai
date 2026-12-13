@@ -5,7 +5,7 @@ import type { StoryDetail } from "../types";
 import { Media } from "../components/Media";
 import { SourceChip } from "../components/SourceChip";
 import { ErrorState } from "../components/States";
-import { clockTime, percent, plural, timeAgo } from "../lib/format";
+import { percent, plural, timeAgo } from "../lib/format";
 
 export function StoryPage() {
   const { id } = useParams<{ id: string }>();
@@ -113,9 +113,13 @@ export function StoryPage() {
                   </h3>
                   {article.summary && <p className="coverage__summary">{article.summary}</p>}
                   <div className="coverage__meta">
-                    <span>{timeAgo(article.published_at)}</span>
+                    <span title={`Published ${article.published_at}`}>
+                      Published {timeAgo(article.published_at)}
+                    </span>
                     <span aria-hidden="true">·</span>
-                    <span>{clockTime(article.published_at)}</span>
+                    <span title={`First fetched by Signal ${article.fetched_at}`}>
+                      seen {timeAgo(article.fetched_at)}
+                    </span>
                     <span aria-hidden="true">·</span>
                     <a href={article.url} target="_blank" rel="noreferrer noopener" style={{ color: "var(--accent-ink)" }}>
                       Read at {article.source.name}

@@ -72,6 +72,7 @@ def _story_payload(cluster_row, articles: List, sources: Dict[str, Dict], includ
                 "url": article["url"],
                 "author": article["author"],
                 "published_at": article["published_at"],
+                "fetched_at": article["fetched_at"],
                 "image_url": article["image_url"],
                 "image_source": article["image_source"],
                 "source": {
@@ -338,6 +339,15 @@ def stats() -> Dict:
         first_published = conn.execute("SELECT MIN(published_at) AS t FROM articles").fetchone()["t"]
         last_published = conn.execute("SELECT MAX(published_at) AS t FROM articles").fetchone()["t"]
         last_run = conn.execute("SELECT * FROM ingest_runs ORDER BY id DESC LIMIT 1").fetchone()
+        feed_health = conn.execute(
+            """
+            SELECT SUM(CASE WHEN last_status = 'ok' THEN 1 ELSE 0 END) AS ok,
+                   SUM(CASE WHEN last_status != 'ok' THEN 1 ELSE 0 END) AS failed,
+                   MAX(last_fetch_at) AS newest,
+                   MIN(last_fetch_at) AS oldest
+            FROM feed_status
+            """
+        ).fetchone()
 
     return {
         "articles": articles,
@@ -360,6 +370,12 @@ def stats() -> Dict:
             }
             for row in top_stories
         ],
+        "feed_health": {
+            "ok": feed_health["ok"] or 0,
+            "failed": feed_health["failed"] or 0,
+            "newest_fetch": feed_health["newest"],
+            "oldest_fetch": feed_health["oldest"],
+        },
         "window": {"first_published": first_published, "last_published": last_published},
         "last_run": dict(last_run) if last_run else None,
     }

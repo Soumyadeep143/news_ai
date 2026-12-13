@@ -12,6 +12,7 @@ export type Article = {
   url: string;
   author: string | null;
   published_at: string;
+  fetched_at: string;
   image_url: string | null;
   image_source: string;
   source: SourceRef;
@@ -75,6 +76,12 @@ export type Stats = {
     article_count: number;
     category: string;
   }[];
+  feed_health: {
+    ok: number;
+    failed: number;
+    newest_fetch: string | null;
+    oldest_fetch: string | null;
+  };
   window: { first_published: string | null; last_published: string | null };
   last_run: {
     id: number;

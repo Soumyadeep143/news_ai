@@ -84,6 +84,14 @@ def _candidate_pairs(vectors: Sequence[Dict[str, float]]) -> set:
     return pairs
 
 
+def _canonical(row) -> str:
+    """canonical_url from a sqlite3.Row or a plain dict, whichever we were given."""
+    try:
+        return row["canonical_url"]
+    except (KeyError, IndexError):
+        return ""
+
+
 def pair_score(vec_a: Dict[str, float], vec_b: Dict[str, float], terms_a: int, terms_b: int, threshold: float) -> bool:
     """The merge rule, shared by clustering and by the evaluation run."""
     score = cosine(vec_a, vec_b)
@@ -196,8 +204,14 @@ def cluster_articles(
             ]
             cohesion = round(sum(pair_scores) / len(pair_scores), 4)
 
+        # Story identity is anchored to the first article that broke it, not to
+        # the current membership, so a story keeps its URL as later outlets are
+        # merged into it on the next refresh.
         ids = sorted(rows[i]["id"] for i in members)
-        cluster_id = "st-" + hashlib.sha1("|".join(ids).encode()).hexdigest()[:12]
+        anchor = sorted(
+            (rows[i]["published_at"], _canonical(rows[i]) or rows[i]["id"]) for i in members
+        )[0][1]
+        cluster_id = "st-" + hashlib.sha1(anchor.encode()).hexdigest()[:12]
 
         clusters.append(
             {

@@ -1,6 +1,6 @@
 import { Link } from "react-router-dom";
 import type { Stats } from "../types";
-import { percent, plural } from "../lib/format";
+import { percent, plural, timeAgo } from "../lib/format";
 
 export function Rail({
   stats,
@@ -82,6 +82,28 @@ export function Rail({
           </>
         ) : (
           <p style={{ fontSize: "0.82rem", color: "var(--muted)" }}>Measuring…</p>
+        )}
+      </section>
+
+      <section className="panel">
+        <h2 className="panel__title">Source health</h2>
+        {stats ? (
+          <>
+            <p style={{ margin: "0 0 0.4rem", fontSize: "0.84rem" }}>
+              <strong>{stats.feed_health.ok}</strong> of {stats.feed_health.ok + stats.feed_health.failed} feeds
+              answered on the last pass
+              {stats.feed_health.failed > 0 ? `, ${stats.feed_health.failed} failed` : ""}.
+            </p>
+            <p style={{ margin: 0, fontSize: "0.78rem", color: "var(--muted)" }}>
+              Most recent fetch {timeAgo(stats.feed_health.newest_fetch)} · oldest{" "}
+              {timeAgo(stats.feed_health.oldest_fetch)}.{" "}
+              <Link to="/method" style={{ color: "var(--accent-ink)" }}>
+                Per-feed detail →
+              </Link>
+            </p>
+          </>
+        ) : (
+          <p style={{ fontSize: "0.82rem", color: "var(--muted)" }}>Loading…</p>
         )}
       </section>
 
