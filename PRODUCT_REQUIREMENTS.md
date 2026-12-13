@@ -87,3 +87,16 @@ A build is acceptable only when all of these are true on the live URL:
    1440 and 1920 px.
 6. The backend suite and the Playwright suite pass, with the commands and output recorded.
 7. Every number on screen is traceable to an endpoint; nothing is hardcoded.
+
+## Added 14 December 2026 - what a story may show
+
+1. A dek must belong to the headline it sits under. A blurb from another member of the cluster is allowed only
+   if it shares at least two content terms and a quarter of the headline's terms, judged on the text the reader
+   actually sees. The lead article's own blurb is always allowed, because the headline is its own title.
+2. No dek is better than a borrowed or boilerplate one. A story whose publisher wrote no sentence shows the
+   headline alone; sixteen of 246 stories are in that state, and the reason is recorded rather than patched.
+3. Publisher footer text ("The post X appeared first on Y", "Continue reading", "Read more") is never shown.
+4. A publisher credit that arrives inside a headline ("(Author/Outlet)") is kept and rendered smaller and muted
+   on one line. The words are never edited, reordered or removed.
+5. Images load over https or not at all; a missing image shows the publisher's typographic tile, never a broken
+   frame and never a fabricated picture.

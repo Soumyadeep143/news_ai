@@ -24,3 +24,13 @@ API base: `https://signal-news-api-7sjp.onrender.com` (Vercel env `VITE_API_BASE
 Every endpoint returns a JSON error body with `detail` on failure; the frontend surfaces it in an error
 state with a retry action rather than an empty page. Request validation is Pydantic on the two POST routes
 (400 on a missing title), and the client sends an `Accept: application/json` header on every call.
+
+## Added 14 December 2026
+
+- `/api/stories` now answers from the durable Postgres corpus first and reports `"source": "durable"` in the
+  payload, so a client can tell a durable read from a local-cache or snapshot read. Measured: 246 stories on a
+  container with an empty disk.
+- Story payloads carry `published_at` and the ingestion time separately, and the story page labels them
+  "first report" and "latest published".
+- Ingestion is terms-aware per feed: an article that would exceed its source's declared terms fails at ingest
+  rather than reaching any endpoint.
