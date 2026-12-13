@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { useSearchParams } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import { api, ApiError } from "../api";
 import type { CategoryStat, EvalResult, Stats, Story } from "../types";
 import { LeadStory } from "../components/LeadStory";
@@ -113,6 +113,36 @@ export function Home() {
       {!error && loading && (
         <div className="shell section">
           <FeedSkeleton />
+        </div>
+      )}
+
+      {!error && stats && stats.feed_health.failed > 0 && (
+        <div className="shell">
+          <div className="banner" role="status">
+            <span>
+              {stats.feed_health.failed} of {stats.feed_health.ok + stats.feed_health.failed} feeds did not
+              answer on the last pass
+              {stats.feed_health.backing_off > 0
+                ? `, and ${stats.feed_health.backing_off} are on a slower retry after repeated failures`
+                : ""}
+              . Everything else on this page is live; per-feed detail is on the Method page.
+            </span>
+            <span style={{ display: "flex", gap: "0.5rem" }}>
+              <Link className="button button--ghost" to="/method">
+                Feed detail
+              </Link>
+              <button
+                type="button"
+                className="button"
+                onClick={async () => {
+                  await api.refresh().catch(() => undefined);
+                  window.location.reload();
+                }}
+              >
+                Retry feeds
+              </button>
+            </span>
+          </div>
         </div>
       )}
 

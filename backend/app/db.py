@@ -63,7 +63,9 @@ CREATE TABLE IF NOT EXISTS feed_status (
     last_status TEXT NOT NULL DEFAULT 'pending',
     last_error TEXT,
     http_status INTEGER,
-    items_seen INTEGER NOT NULL DEFAULT 0
+    items_seen INTEGER NOT NULL DEFAULT 0,
+    fail_streak INTEGER NOT NULL DEFAULT 0,
+    attempts INTEGER NOT NULL DEFAULT 0
 );
 
 CREATE TABLE IF NOT EXISTS ingest_runs (
@@ -116,6 +118,11 @@ def init_db() -> None:
         with connect() as conn:
             conn.execute("PRAGMA journal_mode = WAL")
             conn.executescript(SCHEMA)
+            columns = {row["name"] for row in conn.execute("PRAGMA table_info(feed_status)")}
+            if "fail_streak" not in columns:
+                conn.execute("ALTER TABLE feed_status ADD COLUMN fail_streak INTEGER NOT NULL DEFAULT 0")
+            if "attempts" not in columns:
+                conn.execute("ALTER TABLE feed_status ADD COLUMN attempts INTEGER NOT NULL DEFAULT 0")
         _initialised = True
 
 
@@ -275,17 +282,30 @@ def record_feed_status(source_id: str, status: str, error: Optional[str], http_s
     with connect() as conn:
         conn.execute(
             """
-            INSERT INTO feed_status (source_id, last_fetch_at, last_status, last_error, http_status, items_seen)
-            VALUES (?, ?, ?, ?, ?, ?)
+            INSERT INTO feed_status (source_id, last_fetch_at, last_status, last_error, http_status, items_seen,
+                                     fail_streak, attempts)
+            VALUES (?, ?, ?, ?, ?, ?, ?, 1)
             ON CONFLICT(source_id) DO UPDATE SET
                 last_fetch_at = excluded.last_fetch_at,
                 last_status = excluded.last_status,
                 last_error = excluded.last_error,
                 http_status = excluded.http_status,
-                items_seen = excluded.items_seen
+                items_seen = excluded.items_seen,
+                fail_streak = CASE WHEN excluded.last_status = 'ok' THEN 0 ELSE feed_status.fail_streak + 1 END,
+                attempts = feed_status.attempts + 1
             """,
-            (source_id, iso(utcnow()), status, error, http_status, items),
+            (source_id, iso(utcnow()), status, error, http_status, items,
+             0 if status == "ok" else 1),
         )
+
+
+def feed_backoff() -> Dict[str, tuple]:
+    """source_id -> (consecutive failures, last attempt time), for failing feeds."""
+    with connect() as conn:
+        rows = conn.execute(
+            "SELECT source_id, fail_streak, last_fetch_at FROM feed_status WHERE fail_streak > 0"
+        ).fetchall()
+    return {row["source_id"]: (row["fail_streak"], row["last_fetch_at"]) for row in rows}
 
 
 def start_ingest_run() -> int:

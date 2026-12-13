@@ -81,6 +81,7 @@ export type Stats = {
     failed: number;
     newest_fetch: string | null;
     oldest_fetch: string | null;
+    backing_off: number;
   };
   window: { first_published: string | null; last_published: string | null };
   last_run: {
@@ -109,6 +110,8 @@ export type FeedSource = {
   last_error: string | null;
   http_status: number | null;
   items_seen: number;
+  fail_streak: number;
+  attempts: number;
 };
 
 export type MethodInfo = {

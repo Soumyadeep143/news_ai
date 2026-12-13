@@ -173,6 +173,7 @@ def sources() -> Dict:
         rows = conn.execute(
             """
             SELECT s.*, f.last_fetch_at, f.last_status, f.last_error, f.http_status, f.items_seen,
+                   f.fail_streak, f.attempts,
                    (SELECT COUNT(*) FROM articles a WHERE a.source_id = s.id) AS articles
             FROM sources s LEFT JOIN feed_status f ON f.source_id = s.id
             ORDER BY s.name
@@ -192,6 +193,8 @@ def sources() -> Dict:
             "last_error": row["last_error"],
             "http_status": row["http_status"],
             "items_seen": row["items_seen"],
+            "fail_streak": row["fail_streak"] or 0,
+            "attempts": row["attempts"] or 0,
         }
         for row in rows
     ]
@@ -346,6 +349,7 @@ def stats() -> Dict:
             """
             SELECT SUM(CASE WHEN last_status = 'ok' THEN 1 ELSE 0 END) AS ok,
                    SUM(CASE WHEN last_status != 'ok' THEN 1 ELSE 0 END) AS failed,
+                   SUM(CASE WHEN fail_streak >= 3 THEN 1 ELSE 0 END) AS backing_off,
                    MAX(last_fetch_at) AS newest,
                    MIN(last_fetch_at) AS oldest
             FROM feed_status
@@ -378,6 +382,7 @@ def stats() -> Dict:
             "failed": feed_health["failed"] or 0,
             "newest_fetch": feed_health["newest"],
             "oldest_fetch": feed_health["oldest"],
+            "backing_off": feed_health["backing_off"] or 0,
         },
         "window": {"first_published": first_published, "last_published": last_published},
         "last_run": dict(last_run) if last_run else None,

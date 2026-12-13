@@ -294,6 +294,21 @@ def run_ingest(trigger: str = "manual") -> Dict:
         "images_found": 0,
     }
     try:
+        # A feed that keeps failing is retried on a widening interval instead of
+        # every cycle: 3 failures -> skip one cycle, 4 -> two, and so on.
+        backoff = db.feed_backoff()
+        now = datetime.now(timezone.utc)
+        due = []
+        skipped = []
+        for source in SOURCES:
+            streak, last = backoff.get(source["id"], (0, None))
+            if streak >= 3 and last:
+                wait_minutes = min(2 ** (streak - 2), 12) * config.REFRESH_MINUTES
+                if now - db.parse_iso(last) < timedelta(minutes=wait_minutes):
+                    skipped.append(source["id"])
+                    continue
+            due.append(source)
+
         with httpx.Client(timeout=config.HTTP_TIMEOUT_SECONDS, follow_redirects=True) as client:
             def work(source):
                 try:
@@ -303,8 +318,9 @@ def run_ingest(trigger: str = "manual") -> Dict:
                     return source, ([], "error", None, 0, 0)
 
             with ThreadPoolExecutor(max_workers=8) as pool:
-                results = list(pool.map(work, SOURCES))
+                results = list(pool.map(work, due))
 
+        summary["feeds_skipped"] = len(skipped)
         for source, (articles, status, http_status, items_seen, filtered) in results:
             if status == "ok":
                 summary["feeds_ok"] += 1
