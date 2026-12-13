@@ -133,12 +133,13 @@ def image(url: str, w: int = 800) -> Response:
     """A publisher image, resized to `w` and served as WebP from our origin."""
     if not url.startswith(("http://", "https://")):
         raise HTTPException(status_code=400, detail="url must be absolute http(s)")
-    payload = images.fetch_and_encode(url, w)
-    if payload is None:
+    result = images.fetch_and_encode(url, w)
+    if result is None:
         raise HTTPException(status_code=404, detail="image unavailable")
+    payload, media_type = result
     return Response(
         content=payload,
-        media_type="image/webp",
+        media_type=media_type,
         headers={"Cache-Control": "public, max-age=86400, stale-while-revalidate=604800"},
     )
 

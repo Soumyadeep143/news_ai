@@ -81,19 +81,24 @@ def _encode(raw: bytes, width: int) -> Optional[bytes]:
     return out.getvalue()
 
 
-def fetch_and_encode(url: str, width: int) -> Optional[bytes]:
-    """Return WebP bytes for a publisher image, or None if it cannot be used."""
+def fetch_and_encode(url: str, width: int) -> Optional[Tuple[bytes, str]]:
+    """Return (bytes, media type) for a publisher image, or None.
+
+    Usually that is a resized WebP. Formats Pillow cannot open (AVIF, for one)
+    are passed through unchanged rather than dropped: the publisher's own bytes
+    are still a real image, and a modern format is already small.
+    """
     width = width if width in ALLOWED_WIDTHS else 800
     key = _cache_key(url, width)
     if key in _memory:
-        return _memory[key]
+        return _memory[key], "image/webp"
 
     CACHE_DIR.mkdir(parents=True, exist_ok=True)
     path = CACHE_DIR / f"{key}-{width}.webp"
     if path.exists():
         payload = path.read_bytes()
         _remember(key, payload)
-        return payload
+        return payload, "image/webp"
 
     if not allowed_url(url):
         log.info("refused image host: %s", url[:120])
@@ -114,15 +119,17 @@ def fetch_and_encode(url: str, width: int) -> Optional[bytes]:
     except httpx.HTTPError:
         return None
 
+    content_type = response.headers.get("content-type", "image/jpeg").split(";")[0]
     payload = _encode(response.content, width)
     if payload is None:
-        return None
+        # Not decodable here (AVIF and friends): pass the publisher's bytes on.
+        return response.content, content_type
     try:
         path.write_bytes(payload)
     except OSError:
         pass
     _remember(key, payload)
-    return payload
+    return payload, "image/webp"
 
 
 def warm(urls: list, width: int = 800) -> int:
