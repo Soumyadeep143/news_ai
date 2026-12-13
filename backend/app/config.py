@@ -39,8 +39,10 @@ IMAGE_WARM_BUDGET = int(os.environ.get("NEWS_IMAGE_WARM_BUDGET", "60"))
 # are decoded by a pool of two.
 FEED_BATCH = int(os.environ.get("NEWS_FEED_BATCH", "4"))
 FEED_MAX_BYTES = int(os.environ.get("NEWS_FEED_MAX_BYTES", str(8 * 1024 * 1024)))
-IMAGE_WORKERS = int(os.environ.get("NEWS_IMAGE_WORKERS", "2"))
-IMAGE_MAX_PIXELS = int(os.environ.get("NEWS_IMAGE_MAX_PIXELS", "24000000"))
+IMAGE_WORKERS = int(os.environ.get("NEWS_IMAGE_WORKERS", "1"))
+# A 24 MP image decodes to 72 MB as RGB, and two of those alongside a feed
+# parse is what restarted the instance a second time. 8 MP decodes to 24 MB.
+IMAGE_MAX_PIXELS = int(os.environ.get("NEWS_IMAGE_MAX_PIXELS", "8000000"))
 
 HTTP_TIMEOUT_SECONDS = float(os.environ.get("NEWS_HTTP_TIMEOUT", "15"))
 

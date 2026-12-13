@@ -392,6 +392,17 @@ def run_ingest(trigger: str = "manual") -> Dict:
             log.warning("image warm failed: %s", exc)
 
         summary["peak_images_in_flight"] = images.peak_in_flight()
+        # Hand memory back to the operating system. Python keeps freed arenas in
+        # the process, and a second ingest on the same process was what pushed
+        # the instance over its limit.
+        images.clear_cache()
+        gc.collect()
+        try:
+            import ctypes
+
+            ctypes.CDLL("libc.so.6").malloc_trim(0)
+        except Exception:  # noqa: BLE001 - glibc only; harmless elsewhere
+            pass
         summary["peak_rss_mb"] = round(resource.getrusage(resource.RUSAGE_SELF).ru_maxrss / 1024, 1)
 
         db.finish_ingest_run(

@@ -50,6 +50,14 @@ def peak_in_flight() -> int:
         return _peak_in_flight
 
 
+def clear_cache() -> None:
+    """Drop the in-memory copy of encoded images; the disk cache still serves."""
+    global _memory_bytes
+    with _in_flight_lock:
+        _memory.clear()
+        _memory_bytes = 0
+
+
 def reset_peak() -> None:
     global _peak_in_flight
     with _in_flight_lock:

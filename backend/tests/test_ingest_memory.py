@@ -66,7 +66,7 @@ def test_image_pool_never_decodes_more_than_its_workers(monkeypatch):
     images._memory.clear()
 
     urls = [f"https://example.com/{i}.jpg" for i in range(12)]
-    warmed = images.warm(urls, width=480)
+    warmed = images.warm(urls, width=480, workers=config.IMAGE_WORKERS)
 
     assert warmed == len(urls)
     assert images.peak_in_flight() <= config.IMAGE_WORKERS
