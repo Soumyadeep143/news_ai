@@ -207,11 +207,30 @@ def cluster_articles(
             # member's own title, and it must agree with the STORY's title - a
             # member can be self-consistent and still be a different story, which
             # is how an unrelated lawsuit blurb became the dek on a committee story.
-            if (
-                len(candidate) > 60
-                and summary_matches(rows[idx]["title"], candidate)
-                and _dek_fits_story(lead["title"], candidate)
-            ):
+            #
+            # The lead article is the exception, and only for the cross-title test:
+            # the story's headline IS the lead's title, so its own blurb is that
+            # headline's dek by construction and the overlap test can only fail on
+            # a paraphrase (Semafor's "select panel" against the headline's
+            # "committee", zero shared terms, a perfectly good blurb dropped). The
+            # risk that boilerplate alone will not catch is accepted: 22 bare
+            # headlines is the worse outcome. Boilerplate cleaning and the length
+            # floor still apply on this path.
+            if idx == lead_idx:
+                # The lead's headline is the story's headline, so its own blurb is
+                # that headline's dek by construction: neither overlap test can tell
+                # anything here, and both only fail on a paraphrase (Semafor's
+                # "select panel" against the headline's "committee" dropped a
+                # perfectly good blurb and left a bare headline). Boilerplate
+                # cleaning and the length floor are the guards on this path.
+                keep = len(candidate) > 60
+            else:
+                keep = (
+                    len(candidate) > 60
+                    and summary_matches(rows[idx]["title"], candidate)
+                    and _dek_fits_story(lead["title"], candidate)
+                )
+            if keep:
                 summary = candidate
                 break
 

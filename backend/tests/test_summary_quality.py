@@ -143,4 +143,54 @@ def test_a_footer_past_the_cut_does_not_make_a_wrong_dek_look_right():
     ]
     clusters = cluster.cluster_articles(rows, threshold=0.0)
     assert len(clusters) == 1
-    assert clusters[0]["summary"] == "", f"wrong dek survived: {clusters[0]['summary']}"
+    summary = clusters[0]["summary"]
+    assert "AI is improving rapidly" not in summary, f"wrong dek survived: {summary}"
+    assert "appeared first on" not in summary.lower(), f"footer survived: {summary}"
+    # The lead's own blurb is the one that belongs under this headline.
+    assert summary.startswith("Some top House Democrats"), summary
+
+
+def test_the_leads_own_blurb_is_used_even_when_it_paraphrases_the_headline():
+    """Semafor's blurb says "select panel" where the headline says "committee".
+
+    Zero shared terms, so the cross-title fit test dropped a perfectly good dek and
+    the story showed a bare headline. For the lead article that test measures
+    nothing: the headline is the lead's own title, so its blurb is that headline's
+    dek by construction.
+    """
+    rows = [
+        _article(
+            "a-lead", "https://semafor.example/1",
+            "Slotkin's AI committee push hits a wall",
+            "Some top House Democrats have already poured cold water on standing up a House-only select panel.",
+            "2026-12-13T10:00:00+00:00", "semafor",
+        ),
+        _article(
+            "a-other", "https://decoder.example/1",
+            "Messy, open-ended tasks might not be the permanent wall for AI that critics expect",
+            "AI is improving rapidly even on hard-to-evaluate tasks like philosophical reasoning and legal analysis.",
+            "2026-12-13T11:00:00+00:00", "decoder",
+        ),
+    ]
+    clusters = cluster.cluster_articles(rows, threshold=0.0)
+    assert len(clusters) == 1
+    summary = clusters[0]["summary"]
+    assert summary.startswith("Some top House Democrats"), f"the lead's own blurb was dropped: {summary!r}"
+
+
+def test_the_lead_path_still_drops_boilerplate_and_a_footer_tail():
+    """Boilerplate is the only guard left on the lead path, so it must hold there."""
+    rows = [
+        _article(
+            "a-lead", "https://decoder.example/2",
+            "Slotkin's AI committee push hits a wall",
+            "Some top House Democrats have already poured cold water on the panel. "
+            "The article Messy, open-ended tasks might not be the permanent wall for AI "
+            "that critics expect appeared first on The Decoder",
+            "2026-12-13T10:00:00+00:00", "decoder",
+        )
+    ]
+    clusters = cluster.cluster_articles(rows, threshold=0.0)
+    summary = clusters[0]["summary"]
+    assert "appeared first on" not in summary.lower(), f"footer survived on the lead path: {summary!r}"
+    assert summary.startswith("Some top House Democrats"), summary
