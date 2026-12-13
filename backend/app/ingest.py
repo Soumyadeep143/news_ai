@@ -351,7 +351,7 @@ def run_ingest(trigger: str = "manual") -> Dict:
 
                 now = datetime.now(timezone.utc).isoformat(timespec="seconds")
                 payloads = api.all_story_payloads()
-                written = pg.write_corpus(payloads, rows, now)
+                written = pg.write_corpus(payloads, [dict(row) for row in rows], now)
                 summary["durable_articles"] = written["articles"]
                 summary["durable_clusters"] = written["clusters"]
             except Exception as exc:  # noqa: BLE001 - the cache is still usable
