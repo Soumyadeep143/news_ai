@@ -47,6 +47,17 @@ def test_a_large_original_is_resized_instead_of_refused():
         assert out.width <= 480
 
 
+def test_a_32mp_original_decodes_below_the_cap():
+    # ZDNet's drwaiting-GettyImages-2295366323.jpg: 7008x4672, 25 MB. The first
+    # version of this fix asked Pillow for a draft box of width*2 x width*3, which
+    # made it decode at 3504x2336 (8.18 MP) and the 8 MP cap then refused the
+    # image. The draft box is now no larger than the card needs.
+    raw = big_jpeg(7008, 4672)
+    encoded = images._encode(raw, 480)
+    assert encoded is not None, "a 32 MP publisher original must still be servable"
+    assert len(encoded) < 200_000
+
+
 def test_a_pixel_bomb_is_still_refused():
     # A PNG cannot use draft(), so the cap has to hold on the header size alone.
     image = Image.effect_noise((4000, 4000), 90).convert("RGB")

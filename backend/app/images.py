@@ -134,7 +134,10 @@ def _encode(raw: bytes, width: int) -> Optional[bytes]:
         # lets a 48 MP original through at a fraction of the pixels, while a PNG
         # or WebP (no draft) is still refused on its header size alone.
         try:
-            image.draft("RGB", (width * 2, width * 3))
+            # Ask for a box no larger than the card will ever use. Asking for
+            # width*2 x width*3 made Pillow keep a 3504x2336 decode of a 7008x4672
+            # original, 8.18 MP, which the cap below then refused.
+            image.draft("RGB", (width, width * 2))
         except Exception:  # noqa: BLE001 - draft is a JPEG optimisation only
             pass
         if image.width * image.height > config.IMAGE_MAX_PIXELS:
