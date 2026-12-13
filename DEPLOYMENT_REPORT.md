@@ -50,3 +50,41 @@ Backend deploys are unaffected: Render's GitHub App is installed, so pushes to `
 Current API: `861c018` live, no `server_failed` event since 13:21:24Z (checked 19:15 IST), health 200 on three
 consecutive requests, 378 articles, 258 stories. The 15–30 s uptimes in that window are the free instance
 sleeping and waking, not crashes.
+
+## 19:50 IST — memory budget: an OOM restart found, bounded, and measured
+
+Render emailed the account owner that `signal-news-api` exceeded its memory limit and was auto-restarted.
+The cause was in this repository, not in Render's suggestion list.
+
+`run_ingest` fetched all 31 feeds through a single `pool.map` and materialised every parsed entry before
+inserting any of them: 69 articles at the 40-per-feed cap, all live at once. The image warm pass then ran two
+or three workers that decoded full-size publisher JPEGs with no pixel ceiling; a single 24 MP photo is about
+72 MB once decoded to RGB. Nothing returned memory to the OS between runs, so in one long-lived process the
+peak only ratcheted upward until the container's 512 MB limit killed it.
+
+What changed:
+
+- `8a71711` — feeds are parsed four at a time (`FEED_BATCH=4`), each batch is inserted and released before the
+  next is fetched, `gc` runs between batches, and the ingest summary now records `peak_articles_in_memory`.
+  Image decode uses `draft()` plus an `IMAGE_MAX_PIXELS` guard and closes every image; warming is chunked.
+- `7d737f5` — decode is capped at 8 MP and runs one image at a time (`IMAGE_WORKERS=1`); each ingest ends with
+  an image-cache clear, `gc.collect()` and `malloc_trim(0)` so the pages actually go back to the OS.
+
+Measured, one process, four full ingests, commit `7d737f5` (deployed 14:20:17Z):
+
+| ingest | trigger | articles | stories | peak_articles_in_memory | peak_images_in_flight | peak_rss_mb |
+| --- | --- | --- | --- | --- | --- | --- |
+| 14:22:07Z | boot | 377 | 257 | 69 | 1 | 221.0 |
+| 14:23:03Z | manual | 377 | 257 | 69 | 1 | 268.5 |
+| 14:26Z | manual | 377 | 257 | 69 | 1 | 274.4 |
+| 14:29Z | manual | 377 | 257 | 69 | 1 | 274.4 |
+
+The peak flattens at 274 MB, about 54% of the 512 MB free instance, and does not grow with further ingests.
+`/health` after the fourth run: uptime 254 s, 377 articles, 257 stories, `last_error: null`. Render's event
+log shows `server_failed` at 13:18:04Z, 13:21:24Z, 13:59:43Z and 14:18:37Z and none after the deploy; the
+14:18:37Z event was the second ingest under the old code, which is the failure this change removes.
+
+Two limits on this evidence. `peak_rss_mb` is the process reading its own `/proc/self/status`, not the
+container's cgroup accounting, so it shows the trend rather than Render's own figure. And the four runs sit
+inside four minutes, not across real 20-minute polling cycles; a soak check is running and will be reported
+separately. The memory fault stays at TESTING until that soak is clean.

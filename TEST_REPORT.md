@@ -3,7 +3,7 @@
 Run 13 December 2026 in `backend/` with `./.venv/bin/python -m pytest -q`.
 
 ```
-21 passed, 3 warnings in 0.25s
+25 passed, 3 warnings in 0.63s
 ```
 
 Coverage of the parts that can be wrong:
@@ -14,6 +14,11 @@ Coverage of the parts that can be wrong:
 - `tests/test_cluster.py` — the same event across three outlets becoming one story with three sources; three
   unrelated stories staying apart; the 96-hour window keeping distant reports apart; the short-title guard;
   and cluster ids staying stable when member order changes.
+- `tests/test_ingest_memory.py` — the ingest memory bounds. `test_full_ingest_holds_only_one_batch_of_articles`
+  runs a full ingest and fails if more than `FEED_BATCH * MAX_ITEMS_PER_FEED` entries are ever held at once, or
+  if any article is dropped; `test_image_pool_never_decodes_more_than_its_workers` fails if the image pass
+  decodes more images concurrently than `IMAGE_WORKERS`. Both exist because the service was killed by the
+  free instance's 512 MB limit (see `DEPLOYMENT_REPORT.md`, 19:50 IST).
 - `tests/test_api.py` — seeded database, then `/health`, `/api/stories`, `/api/stories/{id}` (200 and 404),
   search hit and miss, `/api/stats`, `/api/sources`, `/api/eval/clustering`, `/api/eval/similarity`, and the
   409 guard on `/api/refresh`. Startup network calls are monkeypatched out, so the suite runs offline.
