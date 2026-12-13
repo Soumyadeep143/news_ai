@@ -76,6 +76,23 @@ def _entry_datetime(entry) -> datetime:
     return datetime.now(timezone.utc)
 
 
+def secure_image_url(url: Optional[str]) -> Optional[str]:
+    """An image URL the page can actually load.
+
+    A feed can hand back an http:// image on an https page, and the browser blocks
+    it: two Techmeme thumbnails were doing exactly that on the live site, which is
+    how best-practices dropped to 61 for mixed content. Upgrade the scheme; if the
+    host does not serve https the image simply fails to load and Media.tsx shows the
+    publisher's typographic tile, which is the honest fallback.
+    """
+    if not url:
+        return None
+    url = str(url).strip()
+    if url.startswith("http://"):
+        return "https://" + url[len("http://"):]
+    return url or None
+
+
 def _entry_image(entry) -> Optional[str]:
     """An image the publisher itself attached to the feed item."""
     for key in ("media_content", "media_thumbnail"):
@@ -182,7 +199,7 @@ def fetch_feed(client: httpx.Client, source: Dict[str, str]) -> Tuple[List[Dict]
         seen_titles.add(title_key)
 
         canonical = canonicalize(link)
-        image = _entry_image(entry)
+        image = secure_image_url(_entry_image(entry))
         articles.append(
             {
                 "id": article_id(canonical),
@@ -242,7 +259,7 @@ def fill_missing_images(budget: int) -> int:
 
     with httpx.Client(timeout=config.HTTP_TIMEOUT_SECONDS, follow_redirects=True) as client:
         def work(row):
-            image = discover_image(client, row["url"])
+            image = secure_image_url(discover_image(client, row["url"]))
             if image:
                 counter["found"] += 1
                 db.set_article_image(row["id"], image, "og")

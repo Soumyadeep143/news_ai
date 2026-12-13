@@ -76,3 +76,35 @@ def test_the_ingest_path_enforces_the_terms_on_a_real_feed_shape(monkeypatch):
     assert "body" not in article
     assert "full article body" not in (article["summary"] or "").lower()
     assert len(article["summary"]) <= int(feeds.terms_for("techcrunch")["summary_chars"])
+
+
+def test_an_http_image_url_is_upgraded_before_it_reaches_the_page():
+    """Two Techmeme thumbnails were http on an https page, so the browser blocked them.
+
+    Mixed content was the whole of the best-practices deduction on the live build.
+    """
+    assert ingest.secure_image_url("http://www.techmeme.com/261213/i18.jpg") == (
+        "https://www.techmeme.com/261213/i18.jpg"
+    )
+    assert ingest.secure_image_url("https://example.com/a.jpg") == "https://example.com/a.jpg"
+    assert ingest.secure_image_url(None) is None
+    assert ingest.secure_image_url("") is None
+
+
+def test_a_feed_image_is_secured_on_the_way_in(monkeypatch):
+    xml = b"""<?xml version="1.0"?><rss version="2.0" xmlns:media="http://search.yahoo.com/mrss/">
+      <channel><title>Test</title>
+        <item>
+          <title>OpenAI ships a new AI agent model</title>
+          <link>https://example.com/ai-agent</link>
+          <description>The model handles multi-step AI agent work.</description>
+          <media:content url="http://www.techmeme.com/261213/i18.jpg" medium="image"/>
+          <pubDate>Mon, 14 Dec 2026 00:00:00 GMT</pubDate>
+        </item>
+      </channel></rss>"""
+    monkeypatch.setattr(ingest, "fetch_bytes", lambda client, url: (xml, 200))
+    source = {"id": "techmeme", "name": "Techmeme", "feed_url": "https://example.com/feed",
+              "category": "Industry", "homepage": "https://example.com", "brand": "#000"}
+    articles, status, _, _, _ = ingest.fetch_feed(client=None, source=source)
+    assert status == "ok" and len(articles) == 1
+    assert articles[0]["image_url"].startswith("https://"), articles[0]["image_url"]
