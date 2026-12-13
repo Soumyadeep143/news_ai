@@ -357,7 +357,21 @@ def run_ingest(trigger: str = "manual") -> Dict:
 
                 now = datetime.now(timezone.utc).isoformat(timespec="seconds")
                 payloads = api.all_story_payloads()
-                written = pg.write_corpus(payloads, [dict(row) for row in rows], now)
+                # db.articles_since() reads before clustering, so its rows have no
+                # cluster_id and the durable copy stored NULL for every article -
+                # the corpus could not say which articles make up a story. Attach
+                # the membership the rebuild just decided.
+                owner = {
+                    article_id: cluster["id"]
+                    for cluster in clusters
+                    for article_id in cluster.get("article_ids") or []
+                }
+                durable_rows = []
+                for row in rows:
+                    article = dict(row)
+                    article["cluster_id"] = owner.get(article["id"])
+                    durable_rows.append(article)
+                written = pg.write_corpus(payloads, durable_rows, now)
                 summary["durable_articles"] = written["articles"]
                 summary["durable_clusters"] = written["clusters"]
             except Exception as exc:  # noqa: BLE001 - the cache is still usable
