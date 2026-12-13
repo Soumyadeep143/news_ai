@@ -81,3 +81,19 @@ image URL in the markup. Changing what an `<img>` points at and changing the
 policy are one change: shipped apart, the site showed a typographic tile for every
 story for six minutes while the two halves disagreed. The policy is on the
 pre-push checklist now, next to the build.
+
+**A test helper that quietly lies.** The third case, found the same night.
+`responsive.spec.ts` clicked the lead story title and Playwright's click waited
+for the element to be "stable". It never was: the masthead rewrites its freshness
+line on every poll and the lead story re-renders with it, so the box moved under
+the actionability check and the point Playwright finally clicked was not the point
+it had validated. The log's own evidence was a retry counter - 43 consecutive
+"waiting for element to be visible, enabled and stable". Measured with
+`elementFromPoint` at the link's centre, after each of Playwright's own scroll
+positions, the element under the point was always the anchor: the sticky masthead
+was innocent, and a deep link into a story lands clear of the header too.
+
+The lesson is not "distrust Playwright". It is that a framework's default
+readiness check is also an assumption about the page, and a page that re-renders
+on a timer breaks that assumption silently. When a click fails, measure what is
+under the point before changing the layout.
