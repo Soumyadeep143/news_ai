@@ -42,3 +42,12 @@ review, not a penetration test; no third-party penetration test has been perform
 No personal data is collected, stored or shared. There are no accounts, no analytics, no cookies and no
 tracking scripts. The only outbound traffic is to the 31 publishers and to the image hosts those publishers
 link.
+
+## Source terms, enforced in code (14 December 2026)
+
+Declaring the terms in a document is not a control. `app/feeds.py` now carries a terms record per source -
+the fields that may be taken, a summary length, `full_text: false` - and `app/ingest.py` calls `enforce_terms`
+on every article it builds. A body field, an unexpected field, or a summary over the declared length raises
+instead of reaching the page, and `tests/test_source_terms.py` drives a real feed with `<content:encoded>`
+through the ingest path to prove the enforcement is on the path rather than importable. No article body is
+stored, proxied or served anywhere in the system.

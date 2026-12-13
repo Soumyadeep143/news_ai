@@ -72,6 +72,18 @@ criterion allows.
 
 Fixed by padding offset with an equal negative margin so nothing moves on screen. On a local build of the same
 commit the same enumeration reports zero standalone controls under 24x24 at `/`, `/method`, 390x844 and
-1366x768; the refresh control measures 104x24 and a source link 154x28. The frontend is not deployed yet: the
-Vercel Hobby plan's 100-deployments-per-day cap is exhausted until 16:08 IST on 14 December, so this ships with
-the next slot.
+1366x768; the refresh control measures 104x24 and a source link 154x28. The frontend is not deployed yet: the Vercel Hobby plan's 100-deployments-per-day cap is exhausted. That budget is
+account-wide across the ten projects on this account, not per project, and it resets a day after it ran out, not at
+a fixed hour; see DEPLOYMENT_REPORT.md for the evidence.
+
+## Lighthouse, measured 14 December 2026 (indicative)
+
+Lab runs from a shared container against the live URL, so these are indicative rather than field data.
+
+| Profile | Perf | A11y | Best practices | SEO | FCP | LCP | TBT | CLS |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Mobile | 80 | 100 | 61 | 100 | 2.7 s | 4.5 s | 20 ms | 0 |
+| Desktop | 97 | 100 | 59 | 100 | 0.9 s | 1.2 s | 0 ms | 0.002 |
+
+Best practices is dragged down by mixed content: 13 of 57 image URLs arrived as http on an https page. The
+ingest fix is committed and held. Mobile LCP is the publisher-hosted lead image, which the API cannot speed up.
