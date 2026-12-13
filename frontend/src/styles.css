@@ -1353,3 +1353,14 @@ table.data td a {
   padding-block: 4px;
   margin-block: -4px;
 }
+
+/* A publisher credit that arrived inside the headline, such as
+   "(Connie Loizos/TechCrunch)". The words are the publisher's and stay in place;
+   only their weight and size change, so one long credit cannot take over a
+   display headline. */
+.title-attrib {
+  font-size: 0.58em;
+  font-weight: 500;
+  letter-spacing: 0;
+  color: var(--ink-soft);
+}

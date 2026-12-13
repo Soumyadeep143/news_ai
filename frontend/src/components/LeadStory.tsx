@@ -1,11 +1,12 @@
 import { Link } from "react-router-dom";
 import type { Story } from "../types";
-import { plural, timeAgo } from "../lib/format";
+import { plural, splitAttribution, timeAgo } from "../lib/format";
 import { Media } from "./Media";
 import { SourceChip } from "./SourceChip";
 
 export function LeadStory({ story }: { story: Story }) {
   const brands = new Map<string, string>();
+  const leadTitle = splitAttribution(story.title);
   for (const article of story.articles) {
     brands.set(article.source.name, article.source.brand);
   }
@@ -38,7 +39,15 @@ export function LeadStory({ story }: { story: Story }) {
           {plural(story.source_count, "outlet")}
         </span>
         <h2 className="lead__title" id="lead-title">
-          <Link to={`/story/${story.id}`}>{story.title}</Link>
+          <Link to={`/story/${story.id}`}>
+            {leadTitle.main}
+            {leadTitle.attribution && (
+              <>
+                {" "}
+                <span className="title-attrib">{leadTitle.attribution}</span>
+              </>
+            )}
+          </Link>
         </h2>
         {story.summary && <p className="lead__dek">{story.summary}</p>}
         <div className="meta">

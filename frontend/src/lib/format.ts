@@ -36,3 +36,17 @@ export function percent(value: number): string {
 export function plural(count: number, one: string, many = `${one}s`): string {
   return `${count} ${count === 1 ? one : many}`;
 }
+
+/**
+ * Split a trailing "(Author/Outlet)" attribution off a headline for display.
+ *
+ * Techmeme-style feeds publish the credit inside the title: "... (Connie
+ * Loizos/TechCrunch)". It is the publisher's own text, so it is never removed - it
+ * is only rendered smaller and muted, which stops one long credit from dominating a
+ * display headline. The words and their order are unchanged.
+ */
+export function splitAttribution(title: string): { main: string; attribution: string | null } {
+  const match = /^(.*\S)\s+(\([^()]{2,60}\/[^()]{2,40}\))\s*$/.exec(title ?? "");
+  if (!match) return { main: title ?? "", attribution: null };
+  return { main: match[1], attribution: match[2] };
+}

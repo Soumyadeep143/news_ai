@@ -1,9 +1,10 @@
 import { Link } from "react-router-dom";
 import type { Story } from "../types";
-import { plural, timeAgo } from "../lib/format";
+import { plural, timeAgo, splitAttribution } from "../lib/format";
 import { Media } from "./Media";
 
 export function StoryCard({ story, eager }: { story: Story; eager?: boolean }) {
+  const cardTitle = splitAttribution(story.title);
   return (
     <article className="card">
       <Link to={`/story/${story.id}`} aria-label={story.title}>
@@ -25,7 +26,15 @@ export function StoryCard({ story, eager }: { story: Story; eager?: boolean }) {
         {plural(story.source_count, "source")}
       </span>
       <h3 className="card__title">
-        <Link to={`/story/${story.id}`}>{story.title}</Link>
+        <Link to={`/story/${story.id}`}>
+          {cardTitle.main}
+          {cardTitle.attribution && (
+            <>
+              {" "}
+              <span className="title-attrib">{cardTitle.attribution}</span>
+            </>
+          )}
+        </Link>
       </h3>
       {story.summary && <p className="card__dek">{story.summary}</p>}
       <div className="meta">
