@@ -29,7 +29,10 @@ MAX_ITEMS_PER_FEED = int(os.environ.get("NEWS_MAX_ITEMS_PER_FEED", "40"))
 IMAGE_FETCH_BUDGET = int(os.environ.get("NEWS_IMAGE_BUDGET", "40"))
 
 # How many publisher images to validate and pre-encode per refresh.
-IMAGE_WARM_BUDGET = int(os.environ.get("NEWS_IMAGE_WARM_BUDGET", "400"))
+# The free instance has 512 MB. Warming every stored image at once crash-looped
+# it (server_failed -> server_available), so the budget and worker count stay
+# small; the rest warm on later cycles and on demand.
+IMAGE_WARM_BUDGET = int(os.environ.get("NEWS_IMAGE_WARM_BUDGET", "60"))
 
 HTTP_TIMEOUT_SECONDS = float(os.environ.get("NEWS_HTTP_TIMEOUT", "15"))
 

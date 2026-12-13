@@ -270,7 +270,7 @@ def warm_images(budget: int) -> int:
             return 0
         return 1
 
-    with ThreadPoolExecutor(max_workers=6) as pool:
+    with ThreadPoolExecutor(max_workers=3) as pool:
         return sum(pool.map(work, urls))
 
 

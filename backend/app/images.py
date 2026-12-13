@@ -27,8 +27,8 @@ log = logging.getLogger("signal.images")
 
 CACHE_DIR = Path(os.environ.get("NEWS_IMAGE_CACHE", "/tmp/signal-images"))
 ALLOWED_WIDTHS = {320, 480, 640, 800, 1024, 1280, 1600}
-MAX_BYTES = 12 * 1024 * 1024
-MEMORY_BUDGET = 48 * 1024 * 1024
+MAX_BYTES = 6 * 1024 * 1024
+MEMORY_BUDGET = 8 * 1024 * 1024
 
 _memory: Dict[str, bytes] = {}
 _memory_bytes = 0
@@ -114,7 +114,8 @@ def fetch_and_encode(url: str, width: int) -> Optional[Tuple[bytes, str]]:
             return None
         if not response.headers.get("content-type", "").startswith("image/"):
             return None
-        if len(response.content) > MAX_BYTES:
+        declared = int(response.headers.get("content-length") or 0)
+        if declared > MAX_BYTES or len(response.content) > MAX_BYTES:
             return None
     except httpx.HTTPError:
         return None
