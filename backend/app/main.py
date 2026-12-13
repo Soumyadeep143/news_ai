@@ -12,7 +12,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse, Response
 from pydantic import BaseModel, Field
 
-from . import config, db, eval as eval_module, ingest, memory
+from . import config, db, eval as eval_module, ingest, memory, snapshot
 from .feeds import CATEGORIES, SOURCES
 from .relevance import AI_NATIVE_SOURCES, PATTERNS
 from .text import parse_iso_safe, summary_matches
@@ -198,6 +198,8 @@ def categories() -> Dict:
             "SELECT category, COUNT(*) AS stories, SUM(source_count) AS source_links FROM clusters GROUP BY category"
         ).fetchall()
     counts = {row["category"]: {"stories": row["stories"], "source_links": row["source_links"]} for row in rows}
+    if not counts and snapshot.available():
+        return snapshot.categories()
     return {
         "categories": [
             {"name": name, **counts.get(name, {"stories": 0, "source_links": 0})} for name in CATEGORIES
@@ -255,6 +257,16 @@ def stories(
                 stories_payload.append(
                     _story_payload(row, grouped.get(row["id"], []), source_map, include_articles=not lean)
                 )
+
+    if offset == 0 and snapshot.available():
+        # Only a cold start, where the corpus itself is empty - never a search or
+        # a filter that simply found nothing, which must stay honestly empty.
+        with db.connect() as conn:
+            corpus_size = conn.execute("SELECT COUNT(*) AS n FROM clusters").fetchone()["n"]
+        if corpus_size == 0:
+            return snapshot.stories(
+                category=category, query=q, sort=sort, min_sources=min_sources, limit=limit, offset=offset
+            )
 
     return {
         "total": total,

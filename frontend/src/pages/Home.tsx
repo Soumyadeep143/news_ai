@@ -7,6 +7,8 @@ import { StoryCard } from "../components/StoryCard";
 import { Filters } from "../components/Filters";
 import { Rail } from "../components/Rail";
 import { EmptyState, ErrorState, FeedSkeleton } from "../components/States";
+import { readLastGood, saveLastGood } from "../lib/lastGood";
+import { clockTime } from "../lib/format";
 
 // A phone should not be handed twenty-four cards in one column. The first page
 // is smaller there, and "load more" takes the reader further.
@@ -30,6 +32,11 @@ export function Home() {
   const [slow, setSlow] = useState(false);
   const size = useRef(pageSize());
   const [error, setError] = useState<string | null>(null);
+  // The copy painted from the browser, and when it was saved. Cleared the moment
+  // a live payload arrives, so the note can never outlive the staleness.
+  const [asOf, setAsOf] = useState<string | null>(null);
+  const [revalidating, setRevalidating] = useState(false);
+  const pollDelay = useRef(60_000);
   const [stats, setStats] = useState<Stats | null>(null);
   const [categories, setCategories] = useState<CategoryStat[]>([]);
   const [evaluation, setEvaluation] = useState<EvalResult | null>(null);
@@ -39,6 +46,8 @@ export function Home() {
     const timer = setTimeout(() => setDebounced(query.trim()), 250);
     return () => clearTimeout(timer);
   }, [query]);
+
+  const cacheKey = `${category}|${sort}|${multiOnly ? 2 : 1}|${debounced}`;
 
   const load = useCallback(
     async (offset: number) => {
@@ -59,9 +68,18 @@ export function Home() {
         if (id !== requestId.current) return;
         setTotal(result.total);
         setStories((previous) => (offset === 0 ? result.stories : [...previous, ...result.stories]));
+        if (offset === 0) {
+          saveLastGood(cacheKey, result);
+          setAsOf(null);
+          setError(null);
+        }
       } catch (caught) {
         if (id !== requestId.current) return;
-        setError(caught instanceof ApiError ? caught.message : "the request failed");
+        // With a cached copy on screen the failure is a delay, not an outage: keep
+        // the stories, keep the timestamp, and let the poll retry with backoff.
+        if (storiesRef.current.length === 0) {
+          setError(caught instanceof ApiError ? caught.message : "the request failed");
+        }
       } finally {
         if (id === requestId.current) {
           setLoading(false);
@@ -72,9 +90,23 @@ export function Home() {
     [category, debounced, sort, multiOnly],
   );
 
+  // Paint the last copy this browser saw before the network is asked anything, so
+  // a slept instance costs the reader nothing but a timestamp.
   useEffect(() => {
+    const cached = readLastGood<Awaited<ReturnType<typeof api.stories>>>(cacheKey);
+    if (cached) {
+      setStories(cached.payload.stories);
+      setTotal(cached.payload.total);
+      setAsOf(cached.savedAt);
+      setLoading(false);
+      setError(null);
+    } else {
+      setStories([]);
+      setAsOf(null);
+      setLoading(true);
+    }
     void load(0);
-  }, [load]);
+  }, [cacheKey, load]);
 
   // A slept free instance can take a minute to answer the first request. Say so
   // rather than showing an unexplained skeleton.
@@ -86,6 +118,74 @@ export function Home() {
     const timer = setTimeout(() => setSlow(true), 6000);
     return () => clearTimeout(timer);
   }, [loading]);
+
+  const storiesRef = useRef<Story[]>([]);
+  useEffect(() => {
+    storiesRef.current = stories;
+  }, [stories]);
+
+  /**
+   * Revalidate in the background: stale-while-revalidate, with the timestamp as
+   * the honest part.
+   *
+   * - polls on a timer, never on every render
+   * - replaces the list only when the payload actually changed, so a reader's
+   *   cursor does not jump and the page does not flicker
+   * - pauses while the tab is hidden, so an open background tab cannot keep
+   *   waking a free instance
+   * - backs off on failure and keeps the last good copy on screen, because an
+   *   unreachable API and an empty feed must never look the same
+   */
+  const revalidate = useCallback(async () => {
+    if (document.visibilityState !== "visible") return;
+    setRevalidating(true);
+    try {
+      const result = await api.stories({
+        category,
+        q: debounced,
+        sort,
+        min_sources: multiOnly ? 2 : 1,
+        limit: size.current,
+        offset: 0,
+        lean: true,
+      });
+      const signature = (list: Story[]) => list.map((story) => `${story.id}:${story.last_published}`).join("|");
+      const changed = signature(result.stories) !== signature(storiesRef.current);
+      // A reader who loaded more pages keeps what they have; only the first page
+      // is replaced, and only when it differs.
+      if (changed && storiesRef.current.length <= size.current) {
+        setStories(result.stories);
+        setTotal(result.total);
+      }
+      saveLastGood(cacheKey, result);
+      setAsOf(null);
+      setError(null);
+      pollDelay.current = 60_000;
+    } catch {
+      pollDelay.current = Math.min(pollDelay.current * 2, 300_000);
+    } finally {
+      setRevalidating(false);
+    }
+  }, [category, debounced, sort, multiOnly, cacheKey]);
+
+  useEffect(() => {
+    let timer: number | undefined;
+    const schedule = () => {
+      timer = window.setTimeout(async () => {
+        await revalidate();
+        schedule();
+      }, pollDelay.current);
+    };
+    const onVisible = () => {
+      if (document.visibilityState === "visible") void revalidate();
+    };
+    schedule();
+    document.addEventListener("visibilitychange", onVisible);
+    return () => {
+      if (timer) window.clearTimeout(timer);
+      document.removeEventListener("visibilitychange", onVisible);
+    };
+  }, [revalidate]);
 
   useEffect(() => {
     void api.stats().then(setStats).catch(() => setStats(null));
@@ -122,6 +222,20 @@ export function Home() {
       <a className="skip-link" href="#feed">
         Skip to stories
       </a>
+      {!error && asOf && (
+        <div className="shell">
+          <div
+            className="banner"
+            role="status"
+            style={{ borderColor: "var(--rule)", background: "var(--paper-sunk)", color: "var(--ink-soft)" }}
+          >
+            <span>
+              Showing the copy saved at {clockTime(asOf)}
+              {revalidating ? ", checking for newer stories now…" : ". Newer stories replace it as they arrive."}
+            </span>
+          </div>
+        </div>
+      )}
       {error && (
         <div className="shell">
           <ErrorState message={error} onRetry={() => void load(0)} />
