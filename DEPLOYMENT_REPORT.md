@@ -19,5 +19,10 @@ Verified after deploy: health 200, 31/31 feeds ok, 377 articles stored, 257 stor
 story 8 outlets, 92% of stories carrying a publisher image, and the frontend rendering those stories at 12
 viewports.
 
-Not done yet: Lighthouse has not been measured on the live URL; the frontend has no committed browser test;
-the `/method` tables need a mobile card layout.
+Lighthouse (live URL, 13 Dec 2026): mobile performance 72, desktop 53; LCP 7.1 s mobile / 11.3 s desktop,
+CLS 0.009 / 0.019, TBT 160 / 200 ms. The first load waits for the Render API, which on the free plan may be
+cold-starting, and the lead image comes from the publisher's own server. Preconnect to the API host and a
+60-second edge cache on GET responses are now in place; a server-side rendered shell or a warm instance is
+the real fix and is not done.
+
+Not done yet: the frontend has no committed browser test.

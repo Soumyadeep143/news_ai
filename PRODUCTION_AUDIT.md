@@ -24,7 +24,7 @@ Audited 13 December 2026 against the live deployment, not the source tree alone.
 | Accessibility | Skip link, semantic landmarks, `aria-current`, `aria-pressed` on filters, labelled search, alt text, visible focus rings, `prefers-reduced-motion` | PASS |
 | Accessibility gaps | No automated axe run; the ranked list and coverage list have not been screen-reader tested | FAIL |
 | Performance | Single JS bundle 202 KB (64 KB gzip), CSS 17 KB (4.3 KB gzip); images lazy-loaded below the fold | PASS |
-| Lighthouse | Not yet measured on the live URL | MISSING |
+| Lighthouse | Mobile performance 72, desktop 53 (LCP 7.1 s / 11.3 s, CLS 0.009 / 0.019, TBT 160 / 200 ms) on the live URL | FAIL |
 | Images | Publisher feed image or `og:image`, cached per article; typographic tile when a source ships none (92% coverage live) | PASS |
 | Empty / error states | Search with no hits, filter with no stories, API failure with retry, 404 story, loading skeletons | PASS |
 | Hardcoded numbers | None in the UI. Evaluation metrics are fetched from `/api/eval/clustering`, which re-runs against the live corpus per request | PASS |

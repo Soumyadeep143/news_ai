@@ -6,7 +6,7 @@ import os
 import time
 from typing import Dict, List, Optional
 
-from fastapi import FastAPI, HTTPException, Query
+from fastapi import FastAPI, HTTPException, Query, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
@@ -33,6 +33,17 @@ app.add_middleware(
     allow_methods=["GET", "POST", "OPTIONS"],
     allow_headers=["*"],
 )
+
+
+@app.middleware("http")
+async def cache_reads(request: Request, call_next):
+    """Reads are cached briefly at the edge: the feeds change at most every 20
+    minutes, and a cold free-tier instance should not be hit twice for the same
+    payload."""
+    response = await call_next(request)
+    if request.method == "GET" and response.status_code == 200:
+        response.headers["Cache-Control"] = "public, max-age=60, stale-while-revalidate=300"
+    return response
 
 
 @app.on_event("startup")
