@@ -1239,3 +1239,60 @@ table.data tr:last-child td {
     transition-duration: 0.001ms !important;
   }
 }
+
+/* Below 700px the data tables become stacked records: each row is a block and
+   every cell carries its own label, so nothing scrolls sideways on a phone. */
+@media (max-width: 699px) {
+  .table-wrap {
+    overflow-x: visible;
+    border: 0;
+  }
+
+  table.data {
+    min-width: 0;
+    display: block;
+  }
+
+  table.data thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+  }
+
+  table.data tbody,
+  table.data tr,
+  table.data td {
+    display: block;
+    width: 100%;
+  }
+
+  table.data tr {
+    border: 1px solid var(--rule);
+    border-radius: var(--radius);
+    padding: 0.6rem 0.75rem;
+    margin-bottom: 0.75rem;
+    background: var(--paper-raised);
+  }
+
+  table.data td {
+    border-bottom: 1px dotted var(--rule-soft);
+    padding: 0.4rem 0;
+  }
+
+  table.data td:last-child {
+    border-bottom: 0;
+  }
+
+  table.data td::before {
+    content: attr(data-label);
+    display: block;
+    font-family: var(--font-mono);
+    font-size: 0.6rem;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--muted);
+    margin-bottom: 0.15rem;
+  }
+}

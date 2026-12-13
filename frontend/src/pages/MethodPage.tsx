@@ -152,19 +152,21 @@ export function MethodPage() {
                 <tbody>
                   {rows.map((row, index) => (
                     <tr key={`${row.a}-${row.b}-${index}`}>
-                      <td>
+                      <td data-label="Headline A">
                         <span className="coverage__source">{row.a_source}</span>
                         <br />
                         {row.a}
                       </td>
-                      <td>
+                      <td data-label="Headline B">
                         <span className="coverage__source">{row.b_source}</span>
                         <br />
                         {row.b}
                       </td>
-                      <td>{row.same_story ? "yes" : "no"}</td>
-                      <td style={{ fontFamily: "var(--font-mono)" }}>{row.similarity.toFixed(3)}</td>
-                      <td>
+                      <td data-label="Same story">{row.same_story ? "yes" : "no"}</td>
+                      <td data-label="Similarity" style={{ fontFamily: "var(--font-mono)" }}>
+                        {row.similarity.toFixed(3)}
+                      </td>
+                      <td data-label="Decision">
                         <span className={`tag ${row.correct ? "tag--ok" : "tag--bad"}`}>
                           {row.predicted_same ? "merged" : "split"}
                           {row.correct ? " ✓" : " ✗"}
@@ -253,16 +255,20 @@ export function MethodPage() {
             <tbody>
               {sources.map((source) => (
                 <tr key={source.id}>
-                  <td>
+                  <td data-label="Source">
                     <a href={source.homepage} target="_blank" rel="noreferrer noopener">
                       {source.name}
                     </a>
                   </td>
-                  <td>{source.category}</td>
-                  <td style={{ fontFamily: "var(--font-mono)" }}>{source.items_seen}</td>
-                  <td style={{ fontFamily: "var(--font-mono)" }}>{source.articles}</td>
-                  <td>{source.last_fetch_at ? timeAgo(source.last_fetch_at) : "not yet"}</td>
-                  <td>
+                  <td data-label="Category">{source.category}</td>
+                  <td data-label="Items seen" style={{ fontFamily: "var(--font-mono)" }}>
+                    {source.items_seen}
+                  </td>
+                  <td data-label="Articles kept" style={{ fontFamily: "var(--font-mono)" }}>
+                    {source.articles}
+                  </td>
+                  <td data-label="Last fetch">{source.last_fetch_at ? timeAgo(source.last_fetch_at) : "not yet"}</td>
+                  <td data-label="Status">
                     <span className={`tag ${source.last_status === "ok" ? "tag--ok" : "tag--bad"}`}>
                       {source.last_status}
                       {source.last_error ? ` · ${source.last_error}` : ""}
