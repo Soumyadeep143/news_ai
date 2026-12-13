@@ -241,6 +241,18 @@ def fill_missing_images(budget: int) -> int:
     return counter["found"]
 
 
+def feed_is_due(streak: int, last_attempt: Optional[str], now: datetime, refresh_minutes: int) -> bool:
+    """Backoff rule: a feed failing three cycles running waits 1, 2, 4 … up to 12 cycles.
+
+    A single failure is retried on the next pass; the wait only widens once a
+    feed has missed three cycles in a row, so a brief 5xx costs nothing.
+    """
+    if streak < 3 or not last_attempt:
+        return True
+    wait_minutes = min(2 ** (streak - 3), 12) * refresh_minutes
+    return now - db.parse_iso(last_attempt) >= timedelta(minutes=wait_minutes)
+
+
 def warm_images(budget: int) -> int:
     """Fetch and encode the images the next page load will ask for.
 
@@ -302,11 +314,9 @@ def run_ingest(trigger: str = "manual") -> Dict:
         skipped = []
         for source in SOURCES:
             streak, last = backoff.get(source["id"], (0, None))
-            if streak >= 3 and last:
-                wait_minutes = min(2 ** (streak - 2), 12) * config.REFRESH_MINUTES
-                if now - db.parse_iso(last) < timedelta(minutes=wait_minutes):
-                    skipped.append(source["id"])
-                    continue
+            if not feed_is_due(streak, last, now, config.REFRESH_MINUTES):
+                skipped.append(source["id"])
+                continue
             due.append(source)
 
         with httpx.Client(timeout=config.HTTP_TIMEOUT_SECONDS, follow_redirects=True) as client:

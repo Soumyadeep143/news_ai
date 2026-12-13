@@ -83,3 +83,27 @@ def test_story_identity_survives_a_new_outlet_joining():
     grown = max(cluster_articles(later), key=lambda cluster: cluster["source_count"])
     assert grown["source_count"] == 3
     assert grown["id"] == early_id
+
+
+def test_feed_backoff_waits_longer_after_repeated_failures():
+    from datetime import datetime, timedelta, timezone
+
+    from app.ingest import feed_is_due
+
+    now = datetime(2026, 12, 13, 12, 0, tzinfo=timezone.utc)
+    refresh = 20
+    fresh = now.isoformat()
+
+    # A single failure, or two, is retried on the next pass.
+    assert feed_is_due(1, fresh, now, refresh) is True
+    assert feed_is_due(2, fresh, now, refresh) is True
+
+    # Three failures in a row: wait one cycle (20 minutes).
+    assert feed_is_due(3, fresh, now, refresh) is False
+    assert feed_is_due(3, (now - timedelta(minutes=21)).isoformat(), now, refresh) is True
+
+    # Five failures: wait four cycles (80 minutes), capped at twelve cycles.
+    assert feed_is_due(5, (now - timedelta(minutes=60)).isoformat(), now, refresh) is False
+    assert feed_is_due(5, (now - timedelta(minutes=81)).isoformat(), now, refresh) is True
+    assert feed_is_due(20, (now - timedelta(minutes=200)).isoformat(), now, refresh) is False
+    assert feed_is_due(20, (now - timedelta(minutes=241)).isoformat(), now, refresh) is True
