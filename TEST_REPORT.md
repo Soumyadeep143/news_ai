@@ -47,3 +47,37 @@ Live verification performed against the deployed services:
 - `GET /api/stats` → 377 articles, 257 stories, 65 multi-source, largest story 8 outlets, image coverage 0.9178
 - `GET /api/eval/clustering` → 53 pairs scored against the live corpus, precision 0.7143, recall 0.8696, F1 0.7843
 - `https://ai-news-dashboard-soumyadeep143s-projects.vercel.app/` → 200, renders live stories
+
+## A green check is not evidence until it can go red
+
+Two checks in this project turned out to be measuring nothing, and both are worth
+more than the tests themselves.
+
+**The axe pass that depended on the corpus.** `accessibility.spec.ts` passed for
+weeks and then failed on 13 December with one node: `link-in-text-block` on the
+"Per-feed detail →" link in the rail. Nothing in the code had changed. The link
+sits inside a paragraph whose text grows and shrinks with the story corpus, and
+that night it grew enough for axe to treat the paragraph as a text block. The
+spec was green because the paragraph happened to be short, not because the page
+was accessible. A rule worth keeping: for any assertion whose input comes from
+live data, ask what the input would have to look like for the assertion to fail,
+and check that the suite has ever seen that input.
+
+**The measurement that could not see the failure.** The ingest summary reported
+`peak_rss_mb` from `getrusage(RUSAGE_SELF)` while the 512 MB limit applied to the
+container. Every number was accurate and the service was OOM-killed anyway: the
+figure was structurally incapable of reporting the thing it was being read for.
+It now reports `peak_container_mb` from the cgroup, which is the number the limit
+actually applies to.
+
+Both are the same mistake in different clothes: a check that cannot fail is not a
+check. When adding one, name the failure it is supposed to catch, then make it
+catch that failure once before trusting it.
+
+### The rule that came out of the CSP bug
+
+`img-src 'self'` in the Content-Security-Policy is a hard dependency of every
+image URL in the markup. Changing what an `<img>` points at and changing the
+policy are one change: shipped apart, the site showed a typographic tile for every
+story for six minutes while the two halves disagreed. The policy is on the
+pre-push checklist now, next to the build.
