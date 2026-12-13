@@ -88,3 +88,36 @@ Two limits on this evidence. `peak_rss_mb` is the process reading its own `/proc
 container's cgroup accounting, so it shows the trend rather than Render's own figure. And the four runs sit
 inside four minutes, not across real 20-minute polling cycles; a soak check is running and will be reported
 separately. The memory fault stays at TESTING until that soak is clean.
+
+## 22:12 IST — the OOM happened again, and the summary was measuring the wrong thing
+
+The fix above held for the ingest path and did not hold for the service. Render's event log shows
+`server_failed` at `2026-12-13T15:44:14Z` with `oomKilled: {memoryLimit: "512Mi"}` on instance
+`srv-dcf9940473hc739sqio0-5q49j`, sixty-eight minutes after commit `17c21f3` went live. Meanwhile the
+ingest summary in that same process reported `peak_rss_mb` of 183-190.
+
+Both facts are true, and that is the finding: `peak_rss_mb` comes from `getrusage(RUSAGE_SELF)`, which is
+this process's own resident peak. The limit applies to the container. The summary was never able to show an
+OOM coming.
+
+What the summary could not see: the image proxy had no concurrency bound. `_in_flight` counted decodes but
+never limited them, so one page load asking for twenty thumbnails started twenty downloads and twenty decodes
+at once. Raising the byte cap to 24 MB in the same release made each of those four times larger than before.
+The ingest path was bounded at one worker and the reader path was not, and a reader on the page is what a
+512 MB container cannot survive.
+
+Changes now:
+
+- `images.CONCURRENCY` (default 2) is a real `BoundedSemaphore` around download-and-decode, shared by the
+  warm pass and by reader requests. A request that cannot get a slot within `NEWS_IMAGE_SLOT_WAIT` (20 s)
+  raises `Unavailable("busy")`, which the endpoint answers with `503` and `Retry-After: 2` instead of the 404
+  that would retire a perfectly good image.
+- `images.container_memory_mb()` reads the cgroup the process lives in (`memory.current`, or the v1 path),
+  sampled while an original is held and while a bitmap is decoded. The ingest summary now carries
+  `peak_container_mb` next to `peak_rss_mb`, and `/health` reports the live `container_memory_mb` and
+  `image_decode_concurrency`.
+- Three tests: the reader path never decodes more than `CONCURRENCY` at once, a busy decoder is reported as
+  busy and not as a dead image, and the cgroup reader returns a number or an explicit `None`.
+
+The memory fault goes back to TESTING. What would make it VERIFIED: `peak_container_mb` staying under about
+350 MB across a full ingest and a twenty-image page load, with no `server_failed` event in between.

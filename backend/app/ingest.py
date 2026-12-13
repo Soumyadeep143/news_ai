@@ -339,6 +339,7 @@ def run_ingest(trigger: str = "manual") -> Dict:
 
         summary["feeds_skipped"] = len(skipped)
         peak_articles = 0
+        images.reset_container_peak()
 
         with httpx.Client(timeout=config.HTTP_TIMEOUT_SECONDS, follow_redirects=True) as client:
             def work(source):
@@ -375,6 +376,7 @@ def run_ingest(trigger: str = "manual") -> Dict:
                     )
                 results = None  # release this batch before the next fetch
                 gc.collect()
+                images.note_container_memory()
 
         summary["peak_articles_in_memory"] = peak_articles
 
@@ -407,6 +409,11 @@ def run_ingest(trigger: str = "manual") -> Dict:
         except Exception:  # noqa: BLE001 - glibc only; harmless elsewhere
             pass
         summary["peak_rss_mb"] = round(resource.getrusage(resource.RUSAGE_SELF).ru_maxrss / 1024, 1)
+        # The number the 512 MB limit actually applies to. peak_rss_mb is this
+        # process's own resident peak and understated the container badly enough
+        # that an OOM kill looked impossible from the summary alone.
+        images.note_container_memory()
+        summary["peak_container_mb"] = images.peak_container_mb()
 
         db.finish_ingest_run(
             run_id,

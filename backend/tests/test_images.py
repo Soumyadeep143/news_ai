@@ -112,3 +112,55 @@ def test_a_timeout_is_not_definitive(monkeypatch):
 def test_the_byte_cap_is_larger_than_the_old_six_megabytes():
     assert images.MAX_BYTES >= 16 * 1024 * 1024
     assert config.IMAGE_MAX_PIXELS <= 8_000_000, "decode stays capped however big the download is"
+
+
+def test_reader_requests_do_not_decode_in_parallel(monkeypatch):
+    """A page asks for twenty images at once; the container can hold two.
+
+    The ingest path was bounded and the reader path was not, which is how a
+    container that reported 187 MB in its own summary was OOM-killed at a 512 MB
+    limit while a reader was on the page.
+    """
+    import threading
+    import time
+
+    active = {"now": 0, "peak": 0}
+    lock = threading.Lock()
+
+    def slow(url, width, key, path):
+        with lock:
+            active["now"] += 1
+            active["peak"] = max(active["peak"], active["now"])
+        time.sleep(0.05)
+        with lock:
+            active["now"] -= 1
+        return b"webp-bytes", "image/webp"
+
+    monkeypatch.setattr(images, "_fetch_and_encode_locked", slow)
+    urls = [f"https://example.com/parallel-{i}.jpg" for i in range(8)]
+    threads = [threading.Thread(target=images.fetch_and_encode, args=(url, 480)) for url in urls]
+    for thread in threads:
+        thread.start()
+    for thread in threads:
+        thread.join()
+    assert active["peak"] <= images.CONCURRENCY, f"decoded {active['peak']} at once"
+    assert active["peak"] >= 1
+
+
+def test_a_busy_decoder_is_not_a_dead_image(monkeypatch):
+    monkeypatch.setattr(images, "SLOT_WAIT_SECONDS", 0.05)
+    taken = [images._slots.acquire(timeout=0) for _ in range(images.CONCURRENCY)]
+    assert all(taken)
+    try:
+        with pytest.raises(images.Unavailable) as caught:
+            images.fetch_and_encode("https://example.com/queue-me.jpg", 480)
+        assert caught.value.reason == "busy"
+        assert caught.value.definitive is False, "a busy instance must not retire the URL"
+    finally:
+        for _ in taken:
+            images._slots.release()
+
+
+def test_container_memory_is_reported_when_the_kernel_exposes_it():
+    value = images.container_memory_mb()
+    assert value is None or (isinstance(value, float) and value > 0)

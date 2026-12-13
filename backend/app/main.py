@@ -125,6 +125,8 @@ def health() -> Dict:
         "uptime_seconds": round(time.time() - STARTED_AT),
         "articles": articles,
         "stories": clusters,
+        "container_memory_mb": images.container_memory_mb(),
+        "image_decode_concurrency": images.CONCURRENCY,
         "ingest": ingest.state(),
     }
 
@@ -137,6 +139,14 @@ def image(url: str, w: int = 800) -> Response:
     try:
         payload, media_type = images.fetch_and_encode(url, w)
     except images.Unavailable as exc:
+        if exc.reason == "busy":
+            # Every decode slot is taken. Not the image's fault: ask the browser
+            # to come back, and do not retire the URL.
+            raise HTTPException(
+                status_code=503,
+                detail="image decoder busy",
+                headers={"Retry-After": "2"},
+            ) from exc
         # Retire only a URL that will never work, so the next page load shows the
         # typographic tile instead of asking again. A timeout is not evidence
         # that the publisher's image is gone.

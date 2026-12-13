@@ -40,6 +40,15 @@ MAX_BYTES = int(os.environ.get("NEWS_IMAGE_MAX_BYTES", str(24 * 1024 * 1024)))
 PASSTHROUGH_MAX_BYTES = int(os.environ.get("NEWS_IMAGE_PASSTHROUGH_MAX_BYTES", str(1_500_000)))
 MEMORY_BUDGET = 4 * 1024 * 1024
 
+# Decoding is the expensive step and the reader path is not the warm pass: one
+# page asks for twenty images at once, and with a 24 MB download cap each of
+# those could hold a full original plus a decoded bitmap. Two at a time is what
+# the 512 MB container can hold; the rest wait for a slot instead of decoding in
+# parallel. This is the bound the ingest path had and the reader path did not.
+CONCURRENCY = max(1, int(os.environ.get("NEWS_IMAGE_CONCURRENCY", "2")))
+_slots = threading.BoundedSemaphore(CONCURRENCY)
+SLOT_WAIT_SECONDS = float(os.environ.get("NEWS_IMAGE_SLOT_WAIT", "20"))
+
 
 class Unavailable(Exception):
     """An image that could not be served.
@@ -180,6 +189,11 @@ def fetch_and_encode(url: str, width: int) -> Tuple[bytes, str]:
         log.info("refused image host: %s", url[:120])
         raise Unavailable("refused host")
 
+    if not _slots.acquire(timeout=SLOT_WAIT_SECONDS):
+        # Not a dead image: the instance is busy decoding other ones. Say so with
+        # a 503 so the browser retries and nothing retires the URL.
+        raise Unavailable("busy", definitive=False)
+
     global _in_flight, _peak_in_flight
     with _in_flight_lock:
         _in_flight += 1
@@ -189,6 +203,46 @@ def fetch_and_encode(url: str, width: int) -> Tuple[bytes, str]:
     finally:
         with _in_flight_lock:
             _in_flight -= 1
+        _slots.release()
+
+
+_peak_container_mb = 0.0
+
+
+def note_container_memory() -> None:
+    """Remember the highest container memory seen while images were in hand."""
+    global _peak_container_mb
+    value = container_memory_mb()
+    if value and value > _peak_container_mb:
+        _peak_container_mb = value
+
+
+def peak_container_mb() -> Optional[float]:
+    return round(_peak_container_mb, 1) if _peak_container_mb else None
+
+
+def reset_container_peak() -> None:
+    global _peak_container_mb
+    _peak_container_mb = 0.0
+
+
+def container_memory_mb() -> Optional[float]:
+    """Memory the container is using, which is the number the limit applies to.
+
+    `ru_maxrss` only reports this process's resident peak, so an ingest could
+    read 187 MB while the container that got OOM-killed was over 512 MB. This
+    reads the cgroup the process actually lives in.
+    """
+    for path in (
+        "/sys/fs/cgroup/memory.current",  # cgroup v2
+        "/sys/fs/cgroup/memory/memory.usage_in_bytes",  # cgroup v1
+    ):
+        try:
+            with open(path, "r", encoding="utf-8") as handle:
+                return round(int(handle.read().strip()) / (1024 * 1024), 1)
+        except (OSError, ValueError):
+            continue
+    return None
 
 
 def _download(url: str) -> Tuple[bytes, str]:
@@ -236,7 +290,9 @@ def _read_response(response) -> Tuple[bytes, str]:
 
 def _fetch_and_encode_locked(url: str, width: int, key: str, path: Path) -> Tuple[bytes, str]:
     raw, content_type = _download(url)
+    note_container_memory()  # the original is in memory right now
     payload = _encode(raw, width)
+    note_container_memory()  # and the decoded bitmap was too
     if payload is None:
         # Not decodable here (AVIF and friends), or refused on pixel count. The
         # publisher's own bytes go out only when they are small enough to send.
