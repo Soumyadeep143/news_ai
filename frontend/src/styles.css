@@ -395,6 +395,12 @@ textarea {
   letter-spacing: -0.022em;
   margin: 0.55rem 0 0.6rem;
   text-wrap: balance;
+  /* A headline can end in one long token with no break opportunity in it, such as
+     "(Connie Loizos/TechCrunch)". At 1024px that token was 484px wide inside a
+     405px column and pushed the page 38px sideways; every other viewport passed, so
+     only the twelve-viewport pass found it. Break inside a word only when the line
+     cannot fit any other way. */
+  overflow-wrap: break-word;
 }
 
 .lead__title a:hover {

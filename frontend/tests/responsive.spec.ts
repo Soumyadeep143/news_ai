@@ -57,7 +57,14 @@ test("a story page renders coverage with original links", async ({ page }) => {
   // A real mouse click at the measured centre is the same interaction without
   // that wait, and the URL assertion still proves the story opened.
   await leadTitle.evaluate((element) => element.scrollIntoView({ block: "center" }));
-  const box = await leadTitle.boundingBox();
+  // The first line box, not the union of all of them: a headline wraps to many
+  // lines and the centre of the union falls in the gap between two lines, where a
+  // mouse click lands on the heading rather than the link inside it. That is how
+  // this test failed while the link itself worked.
+  const box = await leadTitle.evaluate((element) => {
+    const rect = element.getClientRects()[0];
+    return rect ? { x: rect.x, y: rect.y, width: rect.width, height: rect.height } : null;
+  });
   if (!box) throw new Error("the lead story title has no box to click");
   await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
   await expect(page).toHaveURL(/\/story\//);
