@@ -1,0 +1,479 @@
+[
+ {
+  "a": "Google’s SynthID Detector is checking for C2PA metadata now",
+  "a_source": "theverge",
+  "a_summary": "Now Google's SynthID Detector can also spot C2PA content credentials, to flag more instances of AI-generated or AI-edited media, and give background on how it was made. SynthID is a Google-developed watermarking approach that can indicate if an upload was made or edited with AI, but it's only supported by a few companies currently, including […]",
+  "b": "New updates to SynthID Detector",
+  "b_source": "googleai",
+  "b_summary": "Google updates SynthID Detector to check C2PA Content Credentials and launches the Verify AI API. See what's new.",
+  "same": true
+ },
+ {
+  "a": "Create and edit images in Search with Nano Banana 3, our best image model yet.",
+  "a_source": "googleai",
+  "a_summary": "Create and edit images in Google Search with Nano Banana 3. Enjoy precise step-by-step editing and transparent backgrounds. See what's new.",
+  "b": "Nano Banana 3 brings precise creative control to your images",
+  "b_source": "deepmind",
+  "b_summary": "",
+  "same": true
+ },
+ {
+  "a": "I Tried Google’s Nano Banana 3—and AI’s Editing Era Is Officially Here",
+  "a_source": "wired",
+  "a_summary": "Google’s latest image model lets you adjust lighting, separate layers, and edit text with surgical precision—making it easier than ever to pass off synthetic tweaks as the real thing.",
+  "b": "Create and edit images in Search with Nano Banana 3, our best image model yet.",
+  "b_source": "googleai",
+  "b_summary": "Create and edit images in Google Search with Nano Banana 3. Enjoy precise step-by-step editing and transparent backgrounds. See what's new.",
+  "same": true
+ },
+ {
+  "a": "OpenAI reportedly sees major revenue slowdown",
+  "a_source": "techcrunch",
+  "a_summary": "OpenAI reportedly missed most of its revenue targets in November.",
+  "b": "OpenAI reportedly misses nearly all November targets while still eyeing a 2027 IPO",
+  "b_source": "decoder",
+  "b_summary": "OpenAI missed nearly all its quarterly targets in November, falling 42 percent short in its enterprise business, according to The Wall Street Journal. The main reason was a weak launch for GPT-6.2 Astra. Still, the company is sticking to plans for an IPO in the first half of 2027. It has to if it doesn't want Anthropic to leave it behind. The article OpenAI reportedly misses nearly all November ta",
+  "same": true
+ },
+ {
+  "a": "OpenAI’s New GPT-6.2 Astra Cuts Weeks of Molecular Lab Work Into Hours",
+  "a_source": "aim",
+  "a_summary": "OpenAI said faster molecular structure analysis could help scientists understand how drugs bind to proteins and how molecules interact inside cells.",
+  "b": "Reconstructing molecular structures with AI",
+  "b_source": "openai",
+  "b_summary": "OpenAI and Ligo Biosciences built CryoAnalysisBench to test AI on 100 cryo-EM tasks. GPT-6.2 Astra matched expert results on some simpler molecular structures.",
+  "same": true
+ },
+ {
+  "a": "Blocked on WhatsApp, Instinct Looks to Other Platforms for Its AI Assistants",
+  "a_source": "aim",
+  "a_summary": "The AI startup is shifting to other messaging platforms after Meta's restrictions on third-party AI assistants, following a year of regulatory challenges, and",
+  "b": "AI agent Instinct rolls out its own app ahead of WhatsApp removal",
+  "b_source": "techcrunch",
+  "b_summary": "Instinct isn't the only AI agent being pushed off WhatsApp; startups such as Twin are, too.",
+  "same": true
+ },
+ {
+  "a": "Only AI Can Understand ‘Neuralese.’ That’s a Problem for Humans",
+  "a_source": "wired",
+  "a_summary": "The risks of secret, machine-only language are only getting stronger as AI models get smarter.",
+  "b": "Microsoft president says AI models converse using \"language\" humans don't understand",
+  "b_source": "arstechnica",
+  "b_summary": "Executive floats pre-release testing or halting of models \"deemed too dangerous.\"",
+  "same": true
+ },
+ {
+  "a": "OpenAI launches GPT-6.3 Astra with direct audio-video processing and a day-long persistent mode",
+  "a_source": "decoder",
+  "a_summary": "OpenAI is releasing GPT-6.3 Astra less than a month after its predecessor. It processes audio and video directly without relying on transcripts, and a new persistent mode lets it work on its own for more than a day. According to Artificial Analysis, Astra has an edge on cost per task but still narrowly trails Anthropic's Claude Fable 5.2 overall. The article OpenAI launches GPT-6.3 Astra with dire",
+  "b": "OpenAI says GPT-6.3 Astra now natively understands video and audio",
+  "b_source": "theverge",
+  "b_summary": "OpenAI is rolling out GPT-6.3 Astra, its new, more efficient flagship AI model that the company says can perceive audio and video natively for the first time. Now, instead of using tools that broke motion and sound into still images and text transcripts first, GPT-6.3 Astra can process this information directly. The result is major […]",
+  "same": true
+ },
+ {
+  "a": "I Tried Google’s Nano Banana 3—and AI’s Editing Era Is Officially Here",
+  "a_source": "wired",
+  "a_summary": "Google’s latest image model lets you adjust lighting, separate layers, and edit text with surgical precision—making it easier than ever to pass off synthetic tweaks as the real thing.",
+  "b": "Nano Banana 3 brings precise creative control to your images",
+  "b_source": "deepmind",
+  "b_summary": "",
+  "same": true
+ },
+ {
+  "a": "Here is Jensen Huang’s plan to stop Nvidia chip diversion",
+  "a_source": "techcrunch",
+  "a_summary": "The embattled Nvidia CEO testified in Congress for the third time this month.",
+  "b": "Nvidia Warns Investors of Potential Financial Fallout From Jensen Huang Scandal",
+  "b_source": "wired",
+  "b_summary": "In a delayed earnings filing, the company disclosed new details about government investigations and the White House’s role in reinstating Huang as CEO.",
+  "same": true
+ },
+ {
+  "a": "Here is Jensen Huang’s plan to stop Nvidia chip diversion",
+  "a_source": "techcrunch",
+  "a_summary": "The embattled Nvidia CEO testified in Congress for the third time this month.",
+  "b": "The Nvidia Scandal Is Reshaping the Chipmaker’s Business Model",
+  "b_source": "wired",
+  "b_summary": "Jensen Huang told US lawmakers that Nvidia would stop selling advanced AI systems outright to certain customers, giving it unprecedented oversight of their operations.",
+  "same": true
+ },
+ {
+  "a": "ChatGPT users can book doctor appointments through the app now – how it works",
+  "a_source": "zdnet",
+  "a_summary": "Despite professional advice, people still use AI to inform healthcare decisions, so companies are meeting them where they are.",
+  "b": "Bringing dots to more people in ChatGPT",
+  "b_source": "openai",
+  "b_summary": "Dots are now available with ChatGPT Plus worldwide. Get a proactive assistant that handles everyday tasks, works across your apps, and helps at home and at work.",
+  "same": false
+ },
+ {
+  "a": "Jensen Huang was unsure if he had security clearance. How is that possible?",
+  "a_source": "bbc",
+  "a_summary": "The Nvidia boss's testimony to US lawmakers has raised more questions over his approach to national security issues.",
+  "b": "Here is Jensen Huang’s plan to stop Nvidia chip diversion",
+  "b_source": "techcrunch",
+  "b_summary": "The embattled Nvidia CEO testified in Congress for the third time this month.",
+  "same": true
+ },
+ {
+  "a": "Proton launches Lumo Code, an open-source coding agent – but can you trust it?",
+  "a_source": "zdnet",
+  "a_summary": "Proton has entered the coding agent race, but some may still have security doubts.",
+  "b": "Try your Google AI Ultra plan in eligible coding agents",
+  "b_source": "googleai",
+  "b_summary": "Minimal editorial banner showing the Gemini spark alongside Google AI Ultra, the line Use Gemini 4 directly in participating coding agents, and chips for Amp Code, fx from Vercel, Hermes Agent, omp, OpenClaw, OpenCode, and Pi.",
+  "same": false
+ },
+ {
+  "a": "OpenAI reportedly sees major revenue slowdown",
+  "a_source": "techcrunch",
+  "a_summary": "OpenAI reportedly missed most of its revenue targets in November.",
+  "b": "TSMC's November Revenue Falls 4.3% Despite 63.5% YoY Growth",
+  "b_source": "aim",
+  "b_summary": "The Taiwanese chipmaker reported NT$5.04 trillion in revenue for January to November, marking a 45.3% increase from last year.",
+  "same": false
+ },
+ {
+  "a": "Jensen Huang was unsure if he had security clearance. How is that possible?",
+  "a_source": "bbc",
+  "a_summary": "The Nvidia boss's testimony to US lawmakers has raised more questions over his approach to national security issues.",
+  "b": "Sex, drugs, and security clearances: The trouble with nationalizing AI",
+  "b_source": "techcrunch",
+  "b_summary": "U.S. officials are exploring “soft nationalization” of AI, but foreign citizenship, drug use, and unconventional lifestyles could complicate security clearances for some of Silicon Valley’s most sought-after frontier AI researchers.",
+  "same": true
+ },
+ {
+  "a": "Jensen Huang was unsure if he had security clearance. How is that possible?",
+  "a_source": "bbc",
+  "a_summary": "The Nvidia boss's testimony to US lawmakers has raised more questions over his approach to national security issues.",
+  "b": "Jensen Huang’s Classified Testimony Enrages Members of House Intel Committee",
+  "b_source": "wired",
+  "b_summary": "“There are days in this job where you get sick to your stomach,” said Republican Pat Fallon following the Nvidia CEO’s closed-door testimony.",
+  "same": true
+ },
+ {
+  "a": "Jensen Huang’s Classified Testimony Enrages Members of House Intel Committee",
+  "a_source": "wired",
+  "a_summary": "“There are days in this job where you get sick to your stomach,” said Republican Pat Fallon following the Nvidia CEO’s closed-door testimony.",
+  "b": "Here is Jensen Huang’s plan to stop Nvidia chip diversion",
+  "b_source": "techcrunch",
+  "b_summary": "The embattled Nvidia CEO testified in Congress for the third time this month.",
+  "same": true
+ },
+ {
+  "a": "OpenAI says GPT-6.3 Astra now natively understands video and audio",
+  "a_source": "theverge",
+  "a_summary": "OpenAI is rolling out GPT-6.3 Astra, its new, more efficient flagship AI model that the company says can perceive audio and video natively for the first time. Now, instead of using tools that broke motion and sound into still images and text transcripts first, GPT-6.3 Astra can process this information directly. The result is major […]",
+  "b": "OpenAI’s New GPT-6.2 Astra Cuts Weeks of Molecular Lab Work Into Hours",
+  "b_source": "aim",
+  "b_summary": "OpenAI said faster molecular structure analysis could help scientists understand how drugs bind to proteins and how molecules interact inside cells.",
+  "same": false
+ },
+ {
+  "a": "OpenAI’s new water and power numbers are missing the big picture",
+  "a_source": "theverge",
+  "a_summary": "OpenAI is measuring its environmental impact in sesame seeds and seconds of TV watched, not the toll data centers actually take in communities. In a new technical report and blog post published this week, OpenAI revealed that a single ChatGPT query uses a median 0.33 watt-hours of energy - or roughly 15 seconds of television […]",
+  "b": "How much water and electricity does AI use?",
+  "b_source": "openai",
+  "b_summary": "New research estimates the energy, water and emissions used to answer ChatGPT and Codex queries. Explore the findings, methodology and limits.",
+  "same": true
+ },
+ {
+  "a": "Blocked on WhatsApp, Instinct Looks to Other Platforms for Its AI Assistants",
+  "a_source": "aim",
+  "a_summary": "The AI startup is shifting to other messaging platforms after Meta's restrictions on third-party AI assistants, following a year of regulatory challenges, and",
+  "b": "Instinct brings its AI agent to Google Messages with RCS support",
+  "b_source": "techcrunch",
+  "b_summary": "The AI assistant is expanding its reach through a Google partnership that lets users interact with it via RCS, with no new app to download.",
+  "same": true
+ },
+ {
+  "a": "Wipro Expands Designit Into AI-Powered Marketing Services",
+  "a_source": "aim",
+  "a_summary": "The company is bringing its creative, consulting and technology capabilities under one brand as it expands its presence in enterprise marketing services.",
+  "b": "OpenAI and Salesforce expand partnership to bring Salesforce workflows to ChatGPT and dots",
+  "b_source": "openai",
+  "b_summary": "OpenAI and Salesforce expand their partnership to bring sales, marketing, and revenue operations workflows to ChatGPT and dots through the updated plugin.",
+  "same": false
+ },
+ {
+  "a": "Jensen Huang was unsure if he had security clearance. How is that possible?",
+  "a_source": "bbc",
+  "a_summary": "The Nvidia boss's testimony to US lawmakers has raised more questions over his approach to national security issues.",
+  "b": "The Nvidia Scandal Is Reshaping the Chipmaker’s Business Model",
+  "b_source": "wired",
+  "b_summary": "Jensen Huang told US lawmakers that Nvidia would stop selling advanced AI systems outright to certain customers, giving it unprecedented oversight of their operations.",
+  "same": true
+ },
+ {
+  "a": "How decades of human management research could guide the design of AI agent teams",
+  "a_source": "decoder",
+  "a_summary": "Stanford researchers want to apply decades of management research to AI agents. In early tests, an agent system designed around principles from organizational research solved 78 percent of a set of difficult math problems, compared with 35 percent for agents working entirely on their own. But it also cost nearly three times as much to run as a four-agent team. The article How decades of human mana",
+  "b": "How Mazda and OpenAI are rethinking automotive design with Astra",
+  "b_source": "openai",
+  "b_summary": "Mazda and OpenAI explore AI agents for automotive design, using simulations to test crash components, improve aerodynamics, and inform future research.",
+  "same": false
+ },
+ {
+  "a": "Berlin- and NY-based Rematiq, which offers AI-powered regulatory automation software for medical device and life sciences companies, raised a $23M Series A (Abhinaya Prabhu/Tech Funding News)",
+  "a_source": "techmeme",
+  "a_summary": "Abhinaya Prabhu / Tech Funding News : Berlin- and NY-based Rematiq, which offers AI-powered regulatory automation software for medical device and life sciences companies, raised a $23M Series A — - Berlin-based REMATIQ has raised a $23M Series A co-led by Acton Capital and Karma Ventures. — Novartis, Johnson & Johnson …",
+  "b": "Tech Life",
+  "b_source": "bbc",
+  "b_summary": "AI is helping to provide essential government services to the people of Ukraine.",
+  "same": false
+ },
+ {
+  "a": "Flaws exposed by an 'ethical hacker' highlight increasingly fragile-looking cyber systems",
+  "a_source": "bbc",
+  "a_summary": "Eaton Zveare is a hacker who tries to find weaknesses before criminals can - but AI is changing the game.",
+  "b": "Microsoft Rushes Emergency Fix as Hackers Exploit Windows Server Flaw",
+  "b_source": "aim",
+  "b_summary": "Microsoft's out-of-schedule update fixes a vulnerability that could let unauthenticated attackers bypass restrictions, expose sensitive data, or remotely take",
+  "same": false
+ },
+ {
+  "a": "Introducing GPT‑6.3 Astra",
+  "a_source": "openai",
+  "a_summary": "We’re introducing GPT‑6.3 Astra, our new flagship model for your hardest work.",
+  "b": "OpenAI says GPT-6.3 Astra now natively understands video and audio",
+  "b_source": "theverge",
+  "b_summary": "OpenAI is rolling out GPT-6.3 Astra, its new, more efficient flagship AI model that the company says can perceive audio and video natively for the first time. Now, instead of using tools that broke motion and sound into still images and text transcripts first, GPT-6.3 Astra can process this information directly. The result is major […]",
+  "same": true
+ },
+ {
+  "a": "Gemini in Chrome can now automatically apply saved AI skills",
+  "a_source": "techcrunch",
+  "a_summary": "You can now have Chrome automatically apply skills, chat with Gemini to create a skill, and add reference files alongside your instructions.",
+  "b": "Introducing mid-conversation instructions in the Gemini API",
+  "b_source": "googleai",
+  "b_summary": "Mid-conversation instruction and tool changes preview",
+  "same": false
+ },
+ {
+  "a": "Jensen Huang was unsure if he had security clearance. How is that possible?",
+  "a_source": "bbc",
+  "a_summary": "The Nvidia boss's testimony to US lawmakers has raised more questions over his approach to national security issues.",
+  "b": "Nvidia Warns Investors of Potential Financial Fallout From Jensen Huang Scandal",
+  "b_source": "wired",
+  "b_summary": "In a delayed earnings filing, the company disclosed new details about government investigations and the White House’s role in reinstating Huang as CEO.",
+  "same": true
+ },
+ {
+  "a": "OpenAI launches GPT-6.3 Astra with direct audio-video processing and a day-long persistent mode",
+  "a_source": "decoder",
+  "a_summary": "OpenAI is releasing GPT-6.3 Astra less than a month after its predecessor. It processes audio and video directly without relying on transcripts, and a new persistent mode lets it work on its own for more than a day. According to Artificial Analysis, Astra has an edge on cost per task but still narrowly trails Anthropic's Claude Fable 5.2 overall. The article OpenAI launches GPT-6.3 Astra with dire",
+  "b": "OpenAI’s New GPT-6.2 Astra Cuts Weeks of Molecular Lab Work Into Hours",
+  "b_source": "aim",
+  "b_summary": "OpenAI said faster molecular structure analysis could help scientists understand how drugs bind to proteins and how molecules interact inside cells.",
+  "same": false
+ },
+ {
+  "a": "Ex-OpenAI and Anthropic safety insiders turn to lawmakers to rein in former employers",
+  "a_source": "techcrunch",
+  "a_summary": "Former OpenAI and Anthropic safety employees are pushing for legislation to slow frontier AI development, citing concerns that competitive pressures inside the labs have undermined efforts to ensure AI safety.",
+  "b": "Britain's AI safety watchdog laid out its first playbook for frontier models",
+  "b_source": "decoder",
+  "b_summary": "The UK's AI Security Institute has released its first three technical guidelines, outlining how frontier AI developers should monitor their systems, report on their research, and document risks. Anthropic, Google Deepmind, and OpenAI gave feedback on earlier drafts, but the institute says following the guidelines alone isn't enough to consider a developer safe. The article Britain's AI safety watc",
+  "same": false
+ },
+ {
+  "a": "Instinct brings its AI agent to Google Messages with RCS support",
+  "a_source": "techcrunch",
+  "a_summary": "The AI assistant is expanding its reach through a Google partnership that lets users interact with it via RCS, with no new app to download.",
+  "b": "OpenAI and Salesforce expand partnership to bring Salesforce workflows to ChatGPT and dots",
+  "b_source": "openai",
+  "b_summary": "OpenAI and Salesforce expand their partnership to bring sales, marketing, and revenue operations workflows to ChatGPT and dots through the updated plugin.",
+  "same": false
+ },
+ {
+  "a": "AI models often skew searches by guessing, then finding online sources that match their guesses",
+  "a_source": "register",
+  "a_summary": "Anthropic, Google, and OpenAI models all caught 'search smuggling'",
+  "b": "We're rolling out a new model training control for Search Services History.",
+  "b_source": "googleai",
+  "b_summary": "Manage your Google data with a new setting that lets you opt out of AI training while keeping your Search, Maps, and Shopping history. Update yours.",
+  "same": false
+ },
+ {
+  "a": "Britain's AI safety watchdog laid out its first playbook for frontier models",
+  "a_source": "decoder",
+  "a_summary": "The UK's AI Security Institute has released its first three technical guidelines, outlining how frontier AI developers should monitor their systems, report on their research, and document risks. Anthropic, Google Deepmind, and OpenAI gave feedback on earlier drafts, but the institute says following the guidelines alone isn't enough to consider a developer safe. The article Britain's AI safety watc",
+  "b": "The demand for frontier intelligence",
+  "b_source": "openai",
+  "b_summary": "OpenAI Economic Research examines how business use of frontier reasoning models is growing and how usage varies across roles and capabilities.",
+  "same": false
+ },
+ {
+  "a": "Huang testimony angers US lawmakers despite vow to overhaul Nvidia's chip sales",
+  "a_source": "bbc",
+  "a_summary": "Huang's remarks to US lawmakers come just days after he admitted that the firm's AI chips were smuggled into China, fuelling concerns over national security.",
+  "b": "The Real Questions About America’s Chip War With China Are Getting Lost in the Nvidia Spectacle",
+  "b_source": "wired",
+  "b_summary": "Washington is outraged that advanced AI chips are being smuggled into China. But there’s far less debate happening about why keeping them out matters.",
+  "same": true
+ },
+ {
+  "a": "Huang testimony angers US lawmakers despite vow to overhaul Nvidia's chip sales",
+  "a_source": "bbc",
+  "a_summary": "Huang's remarks to US lawmakers come just days after he admitted that the firm's AI chips were smuggled into China, fuelling concerns over national security.",
+  "b": "Here is Jensen Huang’s plan to stop Nvidia chip diversion",
+  "b_source": "techcrunch",
+  "b_summary": "The embattled Nvidia CEO testified in Congress for the third time this month.",
+  "same": true
+ },
+ {
+  "a": "AI agent Instinct rolls out its own app ahead of WhatsApp removal",
+  "a_source": "techcrunch",
+  "a_summary": "Instinct isn't the only AI agent being pushed off WhatsApp; startups such as Twin are, too.",
+  "b": "AI Startups Are Racing to Build a ‘Harness’ for Your Creative Apps",
+  "b_source": "wired",
+  "b_summary": "Flora’s new AI agent, Ivy, ditches the chatbot prompt box for a digital whiteboard that can connect to Photoshop and Figma.",
+  "same": false
+ },
+ {
+  "a": "The Real Questions About America’s Chip War With China Are Getting Lost in the Nvidia Spectacle",
+  "a_source": "wired",
+  "a_summary": "Washington is outraged that advanced AI chips are being smuggled into China. But there’s far less debate happening about why keeping them out matters.",
+  "b": "Here is Jensen Huang’s plan to stop Nvidia chip diversion",
+  "b_source": "techcrunch",
+  "b_summary": "The embattled Nvidia CEO testified in Congress for the third time this month.",
+  "same": true
+ },
+ {
+  "a": "AI is infiltrating IVF. We don’t know if it’s actually helping.",
+  "a_source": "mittr",
+  "a_summary": "Artificial intelligence is rapidly infiltrating medicine. AI tools are being used to transcribe doctor appointments, triage patients, and analyze scans. And they might even be able to help people have babies. That’s the hope of plenty of doctors and scientists exploring ways to improve IVF using AI and automation—whether to screen sperm, analyze eggs, aid…",
+  "b": "ChatGPT users can book doctor appointments through the app now – how it works",
+  "b_source": "zdnet",
+  "b_summary": "Despite professional advice, people still use AI to inform healthcare decisions, so companies are meeting them where they are.",
+  "same": false
+ },
+ {
+  "a": "What 'Ti' means on an NVIDIA graphics card",
+  "a_source": "engadget",
+  "a_summary": "That small label on NVIDIA's graphics cards says more than you might think. Here's how to read it so you can pick the right GPU for your budget.",
+  "b": "Forget the hyperbole. Here's what Anthropic's encryption paper really means.",
+  "b_source": "arstechnica",
+  "b_summary": "New algorithm is wildly impractical. Here's why it matters anyway.",
+  "same": false
+ },
+ {
+  "a": "GoDaddy Plugs Into Google Gemini to Let Users Find and Register Domains",
+  "a_source": "aim",
+  "a_summary": "Domain registrar GoDaddy has launched a connected app in Google's Gemini that suggests domain names and checks availability in real-time.",
+  "b": "The HomeView’s first big update lets you chat with AI assistants like ChatGPT and Claude",
+  "b_source": "theverge",
+  "b_summary": "Apple now lets HomeView users talk with third-party AI chatbots like ChatGPT, Gemini, and Claude thanks to HomeView Software Version 27.3, which launched today as the first major software update for the recently-released smart display, as reported by 9to5Mac. As part of the update, \"Supported third-party voice-based conversation apps automatically appear on HomeView when connected […]",
+  "same": false
+ },
+ {
+  "a": "Jensen Huang was unsure if he had security clearance. How is that possible?",
+  "a_source": "bbc",
+  "a_summary": "The Nvidia boss's testimony to US lawmakers has raised more questions over his approach to national security issues.",
+  "b": "Elizabeth Warren is sharpening her knives for the AI industry",
+  "b_source": "theverge",
+  "b_summary": "Sen. Elizabeth Warren (D-MA) is ready to use her power as incoming chair of the Senate Banking Committee to rein in AI - even if it means threatening executives with prison. \"Companies and executives shouldn't be able to escape civil and criminal accountability for harms their AI models cause,\" Warren said in a speech at […]",
+  "same": false
+ },
+ {
+  "a": "Peru's central bank pilots TAPP, an open payments platform modeled after India's UPI, to challenge Yape, used by half of the country's population (Carla Samon Ros/Bloomberg)",
+  "a_source": "techmeme",
+  "a_summary": "Carla Samon Ros / Bloomberg : Peru's central bank pilots TAPP, an open payments platform modeled after India's UPI, to challenge Yape, used by half of the country's population — A new central bank payments platform will open the door to more digital wallets in a market long dominated by a single player.",
+  "b": "Easing power grid congestion",
+  "b_source": "deepmind",
+  "b_summary": "CANOS-PST and CANOS-Switch help grid operators relieve power grid congestion in milliseconds.",
+  "same": false
+ },
+ {
+  "a": "Oil price falls to lowest since August on US-Iran war peace hopes",
+  "a_source": "bbc",
+  "a_summary": "Benchmark oil prices fall after events in US and Israel prompt hopes of an easing to hostilities in the Middle East.",
+  "b": "CellGemma: Predicting cell responses to help accelerate cancer research",
+  "b_source": "deepmind",
+  "b_summary": "",
+  "same": false
+ },
+ {
+  "a": "Godfather of Process Mining Tells India to Stop Chasing the LLM Race",
+  "a_source": "aim",
+  "a_summary": "Wil van der Aalst, Chief Scientist at Celonis, says enterprises are rushing towards autonomous AI without fixing their underlying processes.",
+  "b": "How we measure alignment",
+  "b_source": "openai",
+  "b_summary": "We measure alignment through static evals, monitoring during training and deployment, and adversarial auditing. We explain what each approach can reveal and where it falls short.",
+  "same": false
+ },
+ {
+  "a": "A look at the increasingly prevalent companies and academic facilities that combine robotics and AI to keep a constant cycle of experiments running (Rachel Brazil/Knowable Magazine)",
+  "a_source": "techmeme",
+  "a_summary": "Rachel Brazil / Knowable Magazine : A look at the increasingly prevalent companies and academic facilities that combine robotics and AI to keep a constant cycle of experiments running — Fully automated setups would conduct experiments from A to Z — designing, executing, analyzing, then planning the next round …",
+  "b": "Newly approved P802.3dj standard spins Ethernet to 1.6 terabits per second",
+  "b_source": "register",
+  "b_summary": "Looks good for AI and supercomputers if users can cope with heat and short cable runs",
+  "same": false
+ },
+ {
+  "a": "Berlin- and NY-based Rematiq, which offers AI-powered regulatory automation software for medical device and life sciences companies, raised a $23M Series A (Abhinaya Prabhu/Tech Funding News)",
+  "a_source": "techmeme",
+  "a_summary": "Abhinaya Prabhu / Tech Funding News : Berlin- and NY-based Rematiq, which offers AI-powered regulatory automation software for medical device and life sciences companies, raised a $23M Series A — - Berlin-based REMATIQ has raised a $23M Series A co-led by Acton Capital and Karma Ventures. — Novartis, Johnson & Johnson …",
+  "b": "OpenAI, Google, and Anthropic rely on the same small group of data suppliers, study finds",
+  "b_source": "decoder",
+  "b_summary": "OpenAI, Google, and Anthropic get their training data from a surprisingly small group of shared suppliers, according to a study posted on arXiv. Researchers analyzed 1,950 supplier relationships and found that an outage or data tampering at a company like Scale AI could affect several competing developers at once. The supply network also splits along national lines into US and Chinese clusters. Th",
+  "same": false
+ },
+ {
+  "a": "The Real Questions About America’s Chip War With China Are Getting Lost in the Nvidia Spectacle",
+  "a_source": "wired",
+  "a_summary": "Washington is outraged that advanced AI chips are being smuggled into China. But there’s far less debate happening about why keeping them out matters.",
+  "b": "Millennium expands access to OpenAI models and expertise",
+  "b_source": "openai",
+  "b_summary": "Millennium is expanding access to ChatGPT and Codex under a multiyear agreement. OpenAI engineers will continue working with the investment firm’s teams.",
+  "same": false
+ },
+ {
+  "a": "Big funds like BlackRock and Fidelity joining efforts to shore up Bitcoin's security amid AI encryption fears risk a clash with ideological Bitcoin hardliners (Wall Street Journal)",
+  "a_source": "techmeme",
+  "a_summary": "Wall Street Journal : Big funds like BlackRock and Fidelity joining efforts to shore up Bitcoin's security amid AI encryption fears risk a clash with ideological Bitcoin hardliners — Big fund managers are helping defend bitcoin from the AI threat, but the firms' priorities might not always align with crypto developers",
+  "b": "AI Startups Are Racing to Build a ‘Harness’ for Your Creative Apps",
+  "b_source": "wired",
+  "b_summary": "Flora’s new AI agent, Ivy, ditches the chatbot prompt box for a digital whiteboard that can connect to Photoshop and Figma.",
+  "same": false
+ },
+ {
+  "a": "Flaws exposed by an 'ethical hacker' highlight increasingly fragile-looking cyber systems",
+  "a_source": "bbc",
+  "a_summary": "Eaton Zveare is a hacker who tries to find weaknesses before criminals can - but AI is changing the game.",
+  "b": "Palantir alums hit $1.35B valuation betting on what AI coding tools miss",
+  "b_source": "techcrunch",
+  "b_summary": "Conduct's valuation has jumped 4.5-fold in less than six months as investors double down on AI-driven software modernization for enterprises.",
+  "same": false
+ },
+ {
+  "a": "8 ways AI agents changed our holiday shopping during Cyber Week",
+  "a_source": "zdnet",
+  "a_summary": "Retailers with shopper agents grew sales 69% faster than traditional retailers, according to Salesforce research.",
+  "b": "Tech Life",
+  "b_source": "bbc",
+  "b_summary": "AI is helping to provide essential government services to the people of Ukraine.",
+  "same": false
+ },
+ {
+  "a": "China-based Kairos Materials, which develops AI tools that combine with lab experiments and engineering for materials discovery, raised a ~$100M pre-Series A (TechNode)",
+  "a_source": "techmeme",
+  "a_summary": "TechNode : China-based Kairos Materials, which develops AI tools that combine with lab experiments and engineering for materials discovery, raised a ~$100M pre-Series A — Kairos Materials has raised nearly $100 million in a Pre-A round led by the Beijing Artificial Intelligence Fund and Beijing New Materials Industry Fund.",
+  "b": "Gemini in Chrome can now automatically apply saved AI skills",
+  "b_source": "techcrunch",
+  "b_summary": "You can now have Chrome automatically apply skills, chat with Gemini to create a skill, and add reference files alongside your instructions.",
+  "same": false
+ },
+ {
+  "a": "Microsoft Rushes Emergency Fix as Hackers Exploit Windows Server Flaw",
+  "a_source": "aim",
+  "a_summary": "Microsoft's out-of-schedule update fixes a vulnerability that could let unauthenticated attackers bypass restrictions, expose sensitive data, or remotely take",
+  "b": "Sierra completes 3 months of work in 2 days with Codex",
+  "b_source": "openai",
+  "b_summary": "Sierra uses Codex to build and scale an internal AI platform that helps employees find answers, prepare for meetings, ship code, and more.",
+  "same": false
+ }
+]
