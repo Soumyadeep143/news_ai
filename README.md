@@ -7,7 +7,9 @@ Ten outlets covering one launch should read as one story with ten sources, not t
 Signal reads 31 public RSS/Atom feeds, clusters the articles that describe the same event, and shows
 every source it merged next to the story it merged them into.
 
-![Signal home](docs/screenshots/home-1366.png)
+![Signal home](docs/screenshots/home-live-1366.png)
+
+![A clustered story with its sources](docs/screenshots/story-live-1366.png)
 
 ## What is real here
 
