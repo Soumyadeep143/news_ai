@@ -26,6 +26,7 @@ export default function App() {
   const [categories, setCategories] = useState<CategoryStat[]>([]);
   const [refreshing, setRefreshing] = useState(false);
   const [lastUpdated, setLastUpdated] = useState<string | null>(null);
+  const [newestStory, setNewestStory] = useState<string | null>(null);
   const location = useLocation();
   const [params, setParams] = useSearchParams();
   const query = params.get("q") ?? "";
@@ -37,7 +38,10 @@ export default function App() {
   useEffect(() => {
     void api
       .stats()
-      .then((stats) => setLastUpdated(stats.last_run?.finished_at ?? null))
+      .then((stats) => {
+        setLastUpdated(stats.last_run?.finished_at ?? null);
+        setNewestStory(stats.window?.last_published ?? null);
+      })
       .catch(() => setLastUpdated(null));
   }, []);
 
@@ -77,6 +81,7 @@ export default function App() {
         onRefresh={() => void refresh()}
         refreshing={refreshing}
         lastUpdated={lastUpdated}
+        newestStory={newestStory}
       />
       <main id="main">
         <Routes>

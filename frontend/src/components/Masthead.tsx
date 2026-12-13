@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Link, NavLink, useSearchParams } from "react-router-dom";
 import type { CategoryStat } from "../types";
-import { clockTime, longDate } from "../lib/format";
+import { clockTime, longDate, timeAgo } from "../lib/format";
 
 type Props = {
   categories: CategoryStat[];
@@ -10,6 +10,7 @@ type Props = {
   onRefresh: () => void;
   refreshing: boolean;
   lastUpdated: string | null;
+  newestStory: string | null;
 };
 
 const NAV = [
@@ -21,7 +22,7 @@ const NAV = [
   { to: "/?category=Policy", label: "Policy", category: "Policy" },
 ];
 
-export function Masthead({ categories, query, onQuery, onRefresh, refreshing, lastUpdated }: Props) {
+export function Masthead({ categories, query, onQuery, onRefresh, refreshing, lastUpdated, newestStory }: Props) {
   const [menuOpen, setMenuOpen] = useState(false);
   const [params] = useSearchParams();
   const activeCategory = params.get("category") ?? "all";
@@ -33,7 +34,9 @@ export function Masthead({ categories, query, onQuery, onRefresh, refreshing, la
         <div className="shell masthead__utility-inner">
           <span>{longDate()}</span>
           <span>
-            {lastUpdated ? `Data pulled ${clockTime(lastUpdated)}` : "Reading the feeds"}
+            {newestStory ? `Newest story ${timeAgo(newestStory)}` : "Reading the feeds"}
+            {" · "}
+            {lastUpdated ? `polled ${clockTime(lastUpdated)}` : "polling"}
             {" · "}
             <button
               type="button"

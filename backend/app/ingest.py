@@ -262,14 +262,25 @@ def warm_images(budget: int) -> int:
     """
     from . import images
 
+    # Warm what the first screen of each ordering will ask for: the newest
+    # stories and the most-covered ones. Warming by article recency alone left
+    # the coverage view asking for images nobody had fetched yet.
     with db.connect() as conn:
         rows = conn.execute(
             """
-            SELECT DISTINCT image_url FROM articles
-            WHERE image_url IS NOT NULL AND image_url != '' AND image_source IN ('feed', 'og')
-            ORDER BY published_at DESC LIMIT ?
+            SELECT DISTINCT image_url FROM (
+                SELECT image_url, last_published AS rank FROM clusters
+                WHERE image_url IS NOT NULL AND image_url != ''
+                ORDER BY last_published DESC LIMIT ?
+            )
+            UNION
+            SELECT DISTINCT image_url FROM (
+                SELECT image_url, source_count FROM clusters
+                WHERE image_url IS NOT NULL AND image_url != ''
+                ORDER BY source_count DESC, last_published DESC LIMIT ?
+            )
             """,
-            (budget,),
+            (budget, budget),
         ).fetchall()
 
     urls = [row["image_url"] for row in rows]
