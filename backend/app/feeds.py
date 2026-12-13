@@ -266,3 +266,56 @@ BY_ID: Dict[str, Dict[str, str]] = {source["id"]: source for source in SOURCES}
 
 def get_sources() -> List[Dict[str, str]]:
     return list(SOURCES)
+
+
+# What this reader takes from a publisher, stated once per source and enforced by
+# the ingest rather than trusted to comments. It keeps the headline, the feed's own
+# short summary, the publisher's own image and a link back to the original. It does
+# not store or serve article body text: no full-text field exists on an article, and
+# a feed that offers one has its body ignored.
+DEFAULT_TERMS: Dict[str, object] = {
+    "fields": ("title", "summary", "image_url", "url", "published_at"),
+    "summary_chars": 600,
+    "full_text": False,
+}
+
+SOURCE_TERMS: Dict[str, Dict[str, object]] = {source["id"]: dict(DEFAULT_TERMS) for source in SOURCES}
+
+# Google's blog feed puts the image's alt text in <description>, so what it offers
+# as a summary is a caption ("A barn in a grass field"). It is the publisher's own
+# words so it is kept, but it is why some stories with no dek have nothing to show:
+# the source never wrote a sentence to begin with.
+SOURCE_TERMS["googleai"] = {
+    **DEFAULT_TERMS,
+    "note": "description is the image's alt text, not a summary",
+}
+
+# Every field an article may carry. Anything else is a terms violation, not a bug
+# to paper over: it means the ingest started taking something the source did not
+# offer for republication.
+ARTICLE_FIELDS = frozenset(
+    {
+        "id", "url", "canonical_url", "title", "summary", "author", "source_id",
+        "category", "published_at", "image_url", "image_source", "fetched_at",
+    }
+)
+
+
+def terms_for(source_id: str) -> Dict[str, object]:
+    """The declared terms for a source, defaulting to the shared record."""
+    return SOURCE_TERMS.get(source_id, DEFAULT_TERMS)
+
+
+def enforce_terms(source_id: str, article: Dict) -> None:
+    """Raise if an article carries a field or a length the source does not allow."""
+    terms = terms_for(source_id)
+    if terms.get("full_text"):
+        raise ValueError(f"{source_id}: full text is not permitted, only the feed's own summary")
+    extra = set(article) - ARTICLE_FIELDS
+    if extra:
+        raise ValueError(f"{source_id}: article carries fields outside the source terms: {sorted(extra)}")
+    limit = int(terms["summary_chars"])
+    if len(article.get("summary") or "") > limit:
+        raise ValueError(
+            f"{source_id}: summary is {len(article['summary'])} characters, over the declared {limit}"
+        )

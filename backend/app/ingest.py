@@ -19,7 +19,7 @@ import resource
 
 from . import config, db, memory, pg
 from .cluster import cluster_articles
-from .feeds import SOURCES
+from .feeds import SOURCES, enforce_terms, terms_for
 from .relevance import is_ai_article
 from .text import clean_summary, normalize_title, shorten, strip_html
 
@@ -102,7 +102,7 @@ def _entry_image(entry) -> Optional[str]:
     return None
 
 
-def _entry_summary(entry) -> str:
+def _entry_summary(entry, source_id: str = "") -> str:
     """The feed's own text, with the publisher's footer removed.
 
     clean_summary runs here as well as in the cluster dek, because an article's
@@ -114,11 +114,11 @@ def _entry_summary(entry) -> str:
         if value:
             text = clean_summary(value)
             if text:
-                return shorten(text, 600)
+                return shorten(text, int(terms_for(source_id)["summary_chars"]))
     for content in entry.get("content") or []:
         text = clean_summary((content or {}).get("value", ""))
         if text:
-            return shorten(text, 600)
+            return shorten(text, int(terms_for(source_id)["summary_chars"]))
     return ""
 
 
@@ -172,7 +172,7 @@ def fetch_feed(client: httpx.Client, source: Dict[str, str]) -> Tuple[List[Dict]
         published = _entry_datetime(entry)
         if published < cutoff:
             continue
-        summary = _entry_summary(entry)
+        summary = _entry_summary(entry, source["id"])
         if not is_ai_article(source["id"], title, summary):
             filtered += 1
             continue
@@ -199,6 +199,10 @@ def fetch_feed(client: httpx.Client, source: Dict[str, str]) -> Tuple[List[Dict]
                 "fetched_at": db.iso(db.utcnow()),
             }
         )
+        # The source's declared terms are enforced here, on the way in, so an
+        # article that carries a field or a length the source did not offer fails
+        # loudly instead of reaching the page.
+        enforce_terms(source["id"], articles[-1])
     return articles, "ok", http_status, len(entries), filtered
 
 
