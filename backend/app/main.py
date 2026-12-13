@@ -136,6 +136,9 @@ def image(url: str, w: int = 800) -> Response:
         raise HTTPException(status_code=400, detail="url must be absolute http(s)")
     result = images.fetch_and_encode(url, w)
     if result is None:
+        # Retire the dead URL so the next page load shows the typographic tile
+        # instead of asking for an image that will never arrive.
+        db.mark_image_unavailable(url)
         raise HTTPException(status_code=404, detail="image unavailable")
     payload, media_type = result
     return Response(

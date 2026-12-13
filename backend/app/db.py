@@ -227,6 +227,15 @@ def set_article_image(article_id: str, image_url: Optional[str], source: str) ->
         )
 
 
+def mark_image_unavailable(image_url: str) -> None:
+    """A publisher image we could not fetch is retired so it is not requested again."""
+    with connect() as conn:
+        conn.execute(
+            "UPDATE articles SET image_url = NULL, image_source = 'unavailable' WHERE image_url = ?",
+            (image_url,),
+        )
+
+
 def replace_clusters(clusters: Sequence[Dict]) -> None:
     """Rebuild the cluster tables from a clustering run, in one transaction."""
     with connect() as conn:

@@ -28,6 +28,9 @@ MAX_ITEMS_PER_FEED = int(os.environ.get("NEWS_MAX_ITEMS_PER_FEED", "40"))
 # How many article pages to visit for a missing og:image per refresh.
 IMAGE_FETCH_BUDGET = int(os.environ.get("NEWS_IMAGE_BUDGET", "40"))
 
+# How many publisher images to validate and pre-encode per refresh.
+IMAGE_WARM_BUDGET = int(os.environ.get("NEWS_IMAGE_WARM_BUDGET", "80"))
+
 HTTP_TIMEOUT_SECONDS = float(os.environ.get("NEWS_HTTP_TIMEOUT", "15"))
 
 # A browser-shaped UA. Two publishers (The Guardian, MIT News) answer 403 to a

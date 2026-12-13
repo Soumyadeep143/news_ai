@@ -241,6 +241,35 @@ def fill_missing_images(budget: int) -> int:
     return counter["found"]
 
 
+def warm_images(budget: int) -> int:
+    """Fetch and encode the images the next page load will ask for.
+
+    Two jobs: it retires publisher images that cannot be fetched, so a reader
+    never requests a dead URL, and it pre-encodes the ones that work, so the
+    first visitor gets a cached WebP instead of a cold proxy hop.
+    """
+    from . import images
+
+    with db.connect() as conn:
+        rows = conn.execute(
+            """
+            SELECT DISTINCT image_url FROM articles
+            WHERE image_url IS NOT NULL AND image_url != '' AND image_source IN ('feed', 'og')
+            ORDER BY published_at DESC LIMIT ?
+            """,
+            (budget,),
+        ).fetchall()
+
+    urls = [row["image_url"] for row in rows]
+    warmed = 0
+    for url in urls:
+        if images.fetch_and_encode(url, 480) is None:
+            db.mark_image_unavailable(url)
+        else:
+            warmed += 1
+    return warmed
+
+
 def run_ingest(trigger: str = "manual") -> Dict:
     """Fetch every feed, store what is new, re-cluster, then look for images."""
     if not _refresh_lock.acquire(blocking=False):
@@ -298,6 +327,11 @@ def run_ingest(trigger: str = "manual") -> Dict:
             summary["images_found"] = fill_missing_images(config.IMAGE_FETCH_BUDGET)
         except Exception as exc:  # noqa: BLE001 - images enhance, never block
             log.warning("image pass failed: %s", exc)
+
+        try:
+            summary["images_warmed"] = warm_images(config.IMAGE_WARM_BUDGET)
+        except Exception as exc:  # noqa: BLE001
+            log.warning("image warm failed: %s", exc)
 
         db.finish_ingest_run(
             run_id,
