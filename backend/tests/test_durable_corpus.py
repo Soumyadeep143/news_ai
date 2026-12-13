@@ -41,3 +41,30 @@ def test_durable_filters_match_the_live_route():
 def test_durable_sorts_by_coverage():
     counts = [story["source_count"] for story in pg.stories(sort="coverage", limit=10)["stories"]]
     assert counts == sorted(counts, reverse=True)
+
+
+@needs_pg
+def test_an_empty_local_disk_still_returns_the_full_corpus(tmp_path, monkeypatch):
+    """The governing test: a fresh container has no local database at all.
+
+    SQLite used to answer first, so this case - the only one the durable corpus
+    exists for - was never exercised. If this fails, a cold container is empty
+    again and the reader sees a page with no news on it.
+    """
+    import importlib
+
+    monkeypatch.setenv("NEWS_DB_PATH", str(tmp_path / "cold-container.db"))
+    importlib.reload(importlib.import_module("app.config"))
+    from app import db as cold_db
+    from app import main as cold_main
+
+    importlib.reload(cold_db)
+    importlib.reload(cold_main)
+    cold_db.init_db()
+    with cold_db.connect() as conn:
+        assert conn.execute("SELECT COUNT(*) AS n FROM clusters").fetchone()["n"] == 0
+
+    payload = cold_main.stories(limit=5, offset=0)
+    assert payload["source"] == "durable", "an empty disk must read the durable corpus"
+    assert payload["total"] > 0
+    assert payload["stories"], "and it must return stories, not an empty page"

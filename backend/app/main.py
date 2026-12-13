@@ -275,6 +275,19 @@ def stories(
     offset: int = Query(0, ge=0),
     lean: bool = False,
 ) -> Dict:
+    # The durable corpus first, and loudly. A container with an empty disk has
+    # nothing in SQLite, so reading there first meant the durable path was never
+    # exercised in the one condition it exists for.
+    if pg.available():
+        try:
+            payload = pg.stories(
+                category=category, query=q, sort=sort, min_sources=min_sources, limit=limit, offset=offset
+            )
+            payload["source"] = "durable"
+            return payload
+        except Exception as exc:  # noqa: BLE001
+            log.error("durable corpus read FAILED, serving the local cache instead: %s", exc)
+
     where = ["source_count >= ?"]
     params: List = [min_sources]
     if category and category.lower() != "all":
@@ -315,15 +328,6 @@ def stories(
                     _story_payload(row, grouped.get(row["id"], []), source_map, include_articles=not lean)
                 )
 
-    if pg.available():
-        # A cold container reads the durable corpus instead of rebuilding it.
-        try:
-            return pg.stories(
-                category=category, query=q, sort=sort, min_sources=min_sources, limit=limit, offset=offset
-            )
-        except Exception as exc:  # noqa: BLE001 - fall through to SQLite
-            log.warning("durable corpus read failed: %s", exc)
-
     if offset == 0 and snapshot.available():
         # Only a cold start, where the corpus itself is empty - never a search or
         # a filter that simply found nothing, which must stay honestly empty.
@@ -342,6 +346,7 @@ def stories(
         "category": category or "all",
         "sort": sort,
         "stories": stories_payload,
+        "source": "cache",
     }
 
 
