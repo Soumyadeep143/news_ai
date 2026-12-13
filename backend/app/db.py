@@ -68,6 +68,12 @@ CREATE TABLE IF NOT EXISTS feed_status (
     attempts INTEGER NOT NULL DEFAULT 0
 );
 
+CREATE TABLE IF NOT EXISTS story_identities (
+    article_id TEXT PRIMARY KEY,
+    story_id TEXT NOT NULL,
+    first_seen TEXT NOT NULL
+);
+
 CREATE TABLE IF NOT EXISTS ingest_runs (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     started_at TEXT NOT NULL,
@@ -247,6 +253,35 @@ def mark_image_unavailable(image_url: str) -> None:
             "UPDATE clusters SET image_url = NULL, image_source = 'unavailable' WHERE image_url = ?",
             (image_url,),
         )
+
+
+def apply_story_identity(clusters: Sequence[Dict]) -> None:
+    """Keep a story's id when a rebuild changes which article broke it.
+
+    The cluster id is derived from the earliest member, which is stable until an
+    earlier article is merged in or the earliest one falls out of the window. Both
+    happen, and either one silently rewrites a story's URL. This table remembers
+    which id each article's URL already belongs to, so a rebuild reuses it.
+    """
+    now = datetime.now(timezone.utc).isoformat(timespec="seconds")
+    with connect() as conn:
+        known = {
+            row["article_id"]: row["story_id"]
+            for row in conn.execute("SELECT article_id, story_id FROM story_identities")
+        }
+        for cluster in clusters:
+            article_ids = [article_id for article_id in cluster.get("article_ids", []) if article_id]
+            reused = next((known[article_id] for article_id in article_ids if article_id in known), None)
+            if reused:
+                cluster["id"] = reused
+            else:
+                reused = cluster["id"]
+            for article_id in article_ids:
+                known[article_id] = reused
+                conn.execute(
+                    "INSERT OR IGNORE INTO story_identities (article_id, story_id, first_seen) VALUES (?, ?, ?)",
+                    (article_id, reused, now),
+                )
 
 
 def replace_clusters(clusters: Sequence[Dict]) -> None:

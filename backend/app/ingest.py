@@ -336,6 +336,9 @@ def run_ingest(trigger: str = "manual") -> Dict:
 
         rows = db.articles_since(config.FEED_WINDOW_DAYS)
         clusters = cluster_articles(rows)
+        # A rebuild can change which article broke a story, which would rewrite
+        # its URL. Reuse the id each article already belongs to first.
+        db.apply_story_identity(clusters)
         db.replace_clusters(clusters)
         summary["clusters"] = len(clusters)
         summary["articles_stored"] = len(rows)
