@@ -241,6 +241,12 @@ def mark_image_unavailable(image_url: str) -> None:
             "UPDATE articles SET image_url = NULL, image_source = 'unavailable' WHERE image_url = ?",
             (image_url,),
         )
+        # Clusters carry their own copy of the image. A rebuilt cluster will not
+        # pick a retired article image, but the row on screen right now does.
+        conn.execute(
+            "UPDATE clusters SET image_url = NULL, image_source = 'unavailable' WHERE image_url = ?",
+            (image_url,),
+        )
 
 
 def replace_clusters(clusters: Sequence[Dict]) -> None:
