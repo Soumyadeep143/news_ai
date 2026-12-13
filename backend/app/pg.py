@@ -14,6 +14,7 @@ service falls back to SQLite exactly as before, so a missing database degrades t
 product instead of breaking it.
 """
 
+import json
 import logging
 import os
 from typing import Dict, List, Optional, Sequence
@@ -59,9 +60,11 @@ STATEMENTS = [
         keyphrases TEXT NOT NULL DEFAULT '[]',
         cohesion REAL,
         article_ids TEXT NOT NULL DEFAULT '[]',
+        payload JSONB NOT NULL,
         updated_at TEXT NOT NULL
     )
     """,
+    f"ALTER TABLE {SCHEMA}.clusters ADD COLUMN IF NOT EXISTS payload JSONB",
     f"CREATE INDEX IF NOT EXISTS clusters_last_published ON {SCHEMA}.clusters (last_published DESC)",
 ]
 
@@ -103,3 +106,122 @@ def counts() -> Dict[str, int]:
             cur.execute(f"SELECT COUNT(*) FROM {SCHEMA}.clusters")
             clusters = cur.fetchone()[0]
     return {"articles": articles, "clusters": clusters}
+
+
+def write_corpus(clusters: Sequence[Dict], articles: Sequence[Dict], now: str) -> Dict[str, int]:
+    """Replace the corpus in one transaction. Idempotent on both keys.
+
+    Articles are upserted on canonical_url so a retry cannot duplicate one, and
+    clusters on their id, which is stable across rebuilds now. A failure anywhere
+    in the run rolls the whole thing back, so a reader never sees half a corpus.
+    """
+    if not available():
+        return {"articles": 0, "clusters": 0}
+    written_articles = 0
+    with connect() as conn:
+        with conn.cursor() as cur:
+            for article in articles:
+                cur.execute(
+                    f"""
+                    INSERT INTO {SCHEMA}.articles (
+                        id, url, canonical_url, title, summary, category, source_id, source_name,
+                        published_at, ingested_at, image_url, image_source, cluster_id
+                    ) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+                    ON CONFLICT (id) DO UPDATE SET
+                        title = EXCLUDED.title,
+                        summary = EXCLUDED.summary,
+                        category = EXCLUDED.category,
+                        image_url = EXCLUDED.image_url,
+                        image_source = EXCLUDED.image_source,
+                        cluster_id = EXCLUDED.cluster_id
+                    """,
+                    (
+                        article["id"], article["url"], article.get("canonical_url") or article["url"],
+                        article["title"], article.get("summary"), article.get("category"),
+                        article.get("source_id"), article.get("source_name"),
+                        article.get("published_at"), article.get("ingested_at") or now,
+                        article.get("image_url"), article.get("image_source") or "none",
+                        article.get("cluster_id"),
+                    ),
+                )
+                written_articles += 1
+            for cluster in clusters:
+                cur.execute(
+                    f"""
+                    INSERT INTO {SCHEMA}.clusters (
+                        id, title, summary, category, lead_article_id, image_url, image_source,
+                        article_count, source_count, first_published, last_published, keyphrases,
+                        cohesion, article_ids, payload, updated_at
+                    ) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+                    ON CONFLICT (id) DO UPDATE SET
+                        title = EXCLUDED.title,
+                        summary = EXCLUDED.summary,
+                        category = EXCLUDED.category,
+                        lead_article_id = EXCLUDED.lead_article_id,
+                        image_url = EXCLUDED.image_url,
+                        image_source = EXCLUDED.image_source,
+                        article_count = EXCLUDED.article_count,
+                        source_count = EXCLUDED.source_count,
+                        first_published = EXCLUDED.first_published,
+                        last_published = EXCLUDED.last_published,
+                        keyphrases = EXCLUDED.keyphrases,
+                        cohesion = EXCLUDED.cohesion,
+                        article_ids = EXCLUDED.article_ids,
+                        payload = EXCLUDED.payload,
+                        updated_at = EXCLUDED.updated_at
+                    """,
+                    (
+                        cluster["id"], cluster["title"], cluster.get("summary"), cluster.get("category"),
+                        cluster.get("lead_article_id"), cluster.get("image_url"),
+                        cluster.get("image_source") or "none", cluster.get("article_count") or 0,
+                        cluster.get("source_count") or 0, cluster.get("first_published"),
+                        cluster.get("last_published"), json.dumps(cluster.get("keyphrases") or []),
+                        cluster.get("cohesion"), json.dumps(cluster.get("article_ids") or []),
+                        json.dumps(cluster.get("payload") or {}), now,
+                    ),
+                )
+        conn.commit()
+    return {"articles": written_articles, "clusters": len(clusters)}
+
+
+def stories(category=None, query=None, sort="latest", min_sources=1, limit=24, offset=0) -> Dict:
+    """Serve a page of stories straight from Postgres."""
+    where = ["source_count >= %s"]
+    params: List = [min_sources]
+    if category and category.lower() != "all":
+        where.append("category = %s")
+        params.append(category)
+    if query:
+        where.append("(title ILIKE %s OR summary ILIKE %s)")
+        params.extend([f"%{query.strip()}%", f"%{query.strip()}%"])
+    clause = " AND ".join(where)
+    order = "source_count DESC, last_published DESC" if sort == "coverage" else "last_published DESC"
+    with connect() as conn:
+        with conn.cursor() as cur:
+            cur.execute(f"SELECT COUNT(*) FROM {SCHEMA}.clusters WHERE {clause}", params)
+            total = cur.fetchone()[0]
+            cur.execute(
+                f"SELECT payload FROM {SCHEMA}.clusters WHERE {clause} ORDER BY {order} LIMIT %s OFFSET %s",
+                params + [limit, offset],
+            )
+            rows = [row[0] for row in cur.fetchall()]
+    return {
+        "total": total,
+        "limit": limit,
+        "offset": offset,
+        "query": query or "",
+        "category": category or "all",
+        "sort": sort,
+        "stories": rows,
+    }
+
+
+def category_counts() -> Dict[str, Dict[str, int]]:
+    if not available():
+        return {}
+    with connect() as conn:
+        with conn.cursor() as cur:
+            cur.execute(
+                f"SELECT category, COUNT(*), COALESCE(SUM(source_count), 0) FROM {SCHEMA}.clusters GROUP BY category"
+            )
+            return {row[0]: {"stories": row[1], "source_links": row[2]} for row in cur.fetchall()}

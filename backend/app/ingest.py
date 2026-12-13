@@ -17,7 +17,7 @@ import httpx
 
 import resource
 
-from . import config, db, memory
+from . import config, db, memory, pg
 from .cluster import cluster_articles
 from .feeds import SOURCES
 from .relevance import is_ai_article
@@ -340,6 +340,23 @@ def run_ingest(trigger: str = "manual") -> Dict:
         # its URL. Reuse the id each article already belongs to first.
         db.apply_story_identity(clusters)
         db.replace_clusters(clusters)
+
+        # The durable copy. SQLite on the container's disk is a cache; this is the
+        # corpus that survives a restart, so a cold container reads instead of
+        # re-ingesting. A failure here must not fail the ingest: the snapshot and
+        # the SQLite copy still serve the page.
+        if pg.available():
+            try:
+                from . import main as api
+
+                now = datetime.now(timezone.utc).isoformat(timespec="seconds")
+                payloads = api.all_story_payloads()
+                written = pg.write_corpus(payloads, rows, now)
+                summary["durable_articles"] = written["articles"]
+                summary["durable_clusters"] = written["clusters"]
+            except Exception as exc:  # noqa: BLE001 - the cache is still usable
+                log.warning("durable corpus write failed: %s", exc)
+                summary["durable_error"] = str(exc)[:200]
         summary["clusters"] = len(clusters)
         summary["articles_stored"] = len(rows)
 

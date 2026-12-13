@@ -12,7 +12,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse, Response
 from pydantic import BaseModel, Field
 
-from . import config, db, eval as eval_module, ingest, memory, snapshot
+from . import config, db, eval as eval_module, ingest, memory, pg, snapshot
 from .feeds import CATEGORIES, SOURCES
 from .relevance import AI_NATIVE_SOURCES, PATTERNS
 from .text import parse_iso_safe, summary_matches
@@ -115,6 +115,51 @@ def _story_payload(cluster_row, articles: List, sources: Dict[str, Dict], includ
     return payload
 
 
+def all_story_payloads() -> List[Dict]:
+    """Every cluster with the payload the API serves, for the durable corpus write.
+
+    Built from the same serializer the read path uses, so what lands in Postgres
+    is exactly what a reader would have been served.
+    """
+    with db.connect() as conn:
+        rows = conn.execute("SELECT * FROM clusters ORDER BY last_published DESC").fetchall()
+        payloads: List[Dict] = []
+        if not rows:
+            return payloads
+        ids = [row["id"] for row in rows]
+        placeholders = ",".join("?" for _ in ids)
+        article_rows = conn.execute(
+            f"SELECT * FROM articles WHERE cluster_id IN ({placeholders}) ORDER BY published_at DESC", ids
+        ).fetchall()
+        grouped: Dict[str, List] = {}
+        for article in article_rows:
+            grouped.setdefault(article["cluster_id"], []).append(article)
+        source_map = _sources_map()
+        for row in rows:
+            members = grouped.get(row["id"], [])
+            payload = _story_payload(row, members, source_map, include_articles=False)
+            payloads.append(
+                {
+                    "id": row["id"],
+                    "title": row["title"],
+                    "summary": row["summary"],
+                    "category": row["category"],
+                    "lead_article_id": row["lead_article_id"],
+                    "image_url": row["image_url"],
+                    "image_source": row["image_source"],
+                    "article_count": row["article_count"],
+                    "source_count": row["source_count"],
+                    "first_published": row["first_published"],
+                    "last_published": row["last_published"],
+                    "keyphrases": json.loads(row["keyphrases"] or "[]"),
+                    "cohesion": row["cohesion"],
+                    "article_ids": [member["id"] for member in members],
+                    "payload": payload,
+                }
+            )
+    return payloads
+
+
 @app.get("/health")
 def health() -> Dict:
     with db.connect() as conn:
@@ -198,6 +243,13 @@ def categories() -> Dict:
             "SELECT category, COUNT(*) AS stories, SUM(source_count) AS source_links FROM clusters GROUP BY category"
         ).fetchall()
     counts = {row["category"]: {"stories": row["stories"], "source_links": row["source_links"]} for row in rows}
+    if pg.available():
+        try:
+            durable = pg.category_counts()
+            if durable:
+                counts = durable
+        except Exception as exc:  # noqa: BLE001
+            log.warning("durable category read failed: %s", exc)
     if not counts and snapshot.available():
         return snapshot.categories()
     return {
@@ -257,6 +309,15 @@ def stories(
                 stories_payload.append(
                     _story_payload(row, grouped.get(row["id"], []), source_map, include_articles=not lean)
                 )
+
+    if pg.available():
+        # A cold container reads the durable corpus instead of rebuilding it.
+        try:
+            return pg.stories(
+                category=category, query=q, sort=sort, min_sources=min_sources, limit=limit, offset=offset
+            )
+        except Exception as exc:  # noqa: BLE001 - fall through to SQLite
+            log.warning("durable corpus read failed: %s", exc)
 
     if offset == 0 and snapshot.available():
         # Only a cold start, where the corpus itself is empty - never a search or
