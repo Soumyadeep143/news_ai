@@ -50,6 +50,11 @@ async def cache_reads(request: Request, call_next):
 @app.on_event("startup")
 def startup() -> None:
     db.init_db()
+    # The durable corpus needs its schema on a fresh database; it is idempotent.
+    try:
+        pg.ensure_schema()
+    except Exception as exc:  # noqa: BLE001 - a missing database degrades, never breaks
+        log.warning("durable schema not ready: %s", exc)
     db.sync_sources()
     ingest.ensure_fresh()
     ingest.start_scheduler(config.REFRESH_MINUTES)
