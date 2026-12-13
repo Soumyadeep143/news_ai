@@ -110,3 +110,49 @@ def test_publication_and_ingestion_times_are_kept_apart():
     assert payload["last_published"] == "2026-12-10T09:00:00+00:00", "publication time must stay publication time"
     assert payload["last_fetched"] == "2026-12-14T01:00:00+00:00", "fetch time must be the fetch time"
     assert payload["last_published"] != payload["last_fetched"], "four days apart must not collapse into one value"
+
+
+def test_a_rebuild_prunes_clusters_it_no_longer_produces(monkeypatch):
+    """Upserting alone kept dissolved clusters alive in the durable corpus.
+
+    When a story's articles merge into another story, the old id stops being
+    produced, but the row stayed and the API kept serving it: a merged Decoder
+    article was still on the page hours later with a dek the current guard rejects.
+    The write must delete ids the rebuild no longer produces. This runs against a
+    recording stub rather than the live database, because a real call with a small
+    cluster list would delete the whole corpus.
+    """
+    issued = []
+
+    class FakeCursor:
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *exc):
+            return False
+
+        def execute(self, sql, params=None):
+            issued.append((" ".join(sql.split()), params))
+
+    class FakeConn:
+        def cursor(self):
+            return FakeCursor()
+
+        def commit(self):
+            issued.append(("COMMIT", None))
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *exc):
+            return False
+
+    monkeypatch.setattr(pg, "available", lambda: True)
+    monkeypatch.setattr(pg, "connect", lambda *a, **k: FakeConn())
+
+    clusters = [{"id": "st-keep", "title": "t", "summary": "", "article_count": 1}]
+    pg.write_corpus(clusters, [], "2026-12-13T20:00:00+00:00")
+
+    prunes = [params for sql, params in issued if sql.startswith("DELETE FROM") and "NOT (id = ANY" in sql]
+    assert prunes, "the durable write never pruned clusters the rebuild dropped"
+    assert prunes[0][0] == ["st-keep"], f"pruned the wrong id set: {prunes[0][0]}"

@@ -180,6 +180,17 @@ def write_corpus(clusters: Sequence[Dict], articles: Sequence[Dict], now: str) -
                         json.dumps(cluster.get("payload") or {}), now,
                     ),
                 )
+            # A rebuild can dissolve a cluster: when a story's articles are merged
+            # into another story, its id stops being produced. Upserting alone left
+            # those rows behind and the API kept serving them - a merged Decoder
+            # article was still on the page hours later, carrying a dek the current
+            # guard rejects. The durable corpus is a rebuild of the local one, so
+            # ids the rebuild no longer produces go.
+            if clusters:
+                cur.execute(
+                    f"DELETE FROM {SCHEMA}.clusters WHERE NOT (id = ANY(%s))",
+                    ([cluster["id"] for cluster in clusters],),
+                )
         conn.commit()
     return {"articles": written_articles, "clusters": len(clusters)}
 
