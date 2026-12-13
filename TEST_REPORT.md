@@ -18,7 +18,18 @@ Coverage of the parts that can be wrong:
   search hit and miss, `/api/stats`, `/api/sources`, `/api/eval/clustering`, `/api/eval/similarity`, and the
   409 guard on `/api/refresh`. Startup network calls are monkeypatched out, so the suite runs offline.
 
-Not covered, and reported as a gap: no frontend unit tests and no committed browser test. Viewport checks
+Frontend, Playwright against the live URL (`cd frontend && npx playwright test`):
+
+```
+21 passed (31.7s)
+```
+
+- 12 viewport tests (320×568 to 1920×1080) asserting no horizontal overflow on the home page.
+- Lead story, category filter, search and the method page's measured metrics.
+- 6 axe scans (`@axe-core/playwright`, WCAG 2.0/2.1 A and AA) across `/` and `/method` at 390, 768 and 1366:
+  no serious or critical violations.
+
+Not covered, and reported as a gap: no frontend unit tests. Viewport checks
 were run ad hoc with Puppeteer (see `RESPONSIVE_TEST_REPORT.md`); a Playwright suite committed to the repo is
 the next step.
 
