@@ -1,0 +1,69 @@
+from app import config
+from app.cluster import cluster_articles, pair_score
+
+
+def article(idx, title, source, hours, summary="", category="Industry"):
+    return {
+        "id": f"a-{idx}",
+        "title": title,
+        "summary": summary,
+        "source_id": source,
+        "category": category,
+        "published_at": f"2026-12-13T{hours:02d}:00:00+00:00",
+        "image_url": None,
+        "image_source": "none",
+    }
+
+
+def test_same_event_across_outlets_becomes_one_story():
+    rows = [
+        article(1, "Nvidia warns investors about chip smuggling risks", "wired", 9),
+        article(2, "Nvidia warns investors of smuggling risks in filing", "cnbc", 10),
+        article(3, "Nvidia flags chip smuggling risk to investors", "techcrunch", 11),
+        article(4, "Anthropic publishes a paper on encryption", "arstechnica", 12),
+        article(5, "Google opens a new data centre in Finland", "bbc", 13),
+    ]
+    clusters = cluster_articles(rows)
+    assert len(clusters) == 3
+    biggest = max(clusters, key=lambda cluster: cluster["source_count"])
+    assert biggest["source_count"] == 3
+    assert "Nvidia" in biggest["title"]
+
+
+def test_unrelated_stories_stay_apart():
+    rows = [
+        article(1, "OpenAI releases a new reasoning model", "openai", 8),
+        article(2, "EU lawmakers debate the AI Act", "politico", 9),
+        article(3, "A robot walks across a warehouse floor", "engadget", 10),
+    ]
+    assert len(cluster_articles(rows)) == 3
+
+
+def test_time_window_keeps_distant_reports_apart():
+    rows = [
+        article(1, "Nvidia warns investors about chip smuggling", "wired", 0),
+        article(2, "Nvidia warns investors about chip smuggling", "cnbc", 0),
+    ]
+    rows[1]["published_at"] = "2026-12-01T00:00:00+00:00"
+    clusters = cluster_articles(rows, window_hours=config.CLUSTER_TIME_WINDOW_HOURS)
+    assert len(clusters) == 2
+
+
+def test_pair_score_rejects_short_titles_below_the_guard():
+    # A two-term headline can score above the threshold on one shared rare word.
+    # The guard holds it to 0.40 until the title carries enough terms to mean
+    # something; the same score passes once the titles are longer.
+    short_a = {"tech": 1.0}
+    short_b = {"tech": 0.3, "podcast": 0.954}
+    assert pair_score(short_a, short_b, 2, 2, 0.14) is False
+    assert pair_score(short_a, short_b, 6, 6, 0.14) is True
+
+
+def test_cluster_ids_are_stable_for_the_same_members():
+    rows = [
+        article(1, "Nvidia warns investors about chip smuggling", "wired", 9),
+        article(2, "Nvidia warns investors of smuggling risks", "cnbc", 10),
+    ]
+    first = cluster_articles(rows)[0]["id"]
+    second = cluster_articles(list(reversed(rows)))[0]["id"]
+    assert first == second

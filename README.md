@@ -1,214 +1,96 @@
-# AI News Dashboard
+# Signal — AI news, clustered by story
 
-[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
-[![Python Version](https://img.shields.io/badge/python-3.11+-blue.svg)](https://www.python.org/)
-[![Node.js Version](https://img.shields.io/badge/node.js-18+-green.svg)](https://nodejs.org/)
-[![FastAPI](https://img.shields.io/badge/FastAPI-black?logo=fastapi)](https://fastapi.tiangolo.com/)
-[![Next.js](https://img.shields.io/badge/Next.js-black?logo=next.js)](https://nextjs.org/)
-[![Docker](https://img.shields.io/badge/Docker-blue?logo=docker)](https://www.docker.com/)
+**Live:** https://ai-news-dashboard-soumyadeep143s-projects.vercel.app
+**API:** https://signal-news-api.onrender.com/health · **Method page:** /method
 
-Curated AI news aggregation platform with real-time ingestion from 20+ sources, intelligent processing, and multi-channel broadcasting.
+Ten outlets covering one launch should read as one story with ten sources, not ten rows in a feed.
+Signal reads 31 public RSS/Atom feeds, clusters the articles that describe the same event, and shows
+every source it merged next to the story it merged them into.
 
-## ✨ Showcase
+![Signal home](docs/screenshots/home-1366.png)
 
-Here's a glimpse of the AI News Dashboard in action!
+## What is real here
 
-![AI News Dashboard Animation](./images/Screenshot 2026-04-09 145354.jpg)
+| Claim | How it is true |
+| --- | --- |
+| Real ingestion | 31 public feeds fetched in parallel on boot and every 20 minutes (`app/feeds.py`, `app/ingest.py`) |
+| Real clustering | TF-IDF over headline tokens, inverted-index candidate generation, two-link merge rule with a calibrated threshold (`app/cluster.py`) |
+| Real images | The publisher's own feed image or its `og:image`, cached per article. No stock photography, no generated pictures |
+| Real numbers | `/api/eval/clustering` re-runs a 53-pair hand-labelled evaluation against the live corpus on every request. Nothing is hardcoded |
+| Honest empty states | A story without a source image gets a typographic tile naming the publisher; a search with no hits says so |
 
-## 📋 Features
+## How the clustering works
 
-- **News Ingestion**: Automatically fetches from RSS feeds, arXiv, Hacker News, Reddit, YouTube, Product Hunt, Papers with Code
-- **Processing**: Deduplication (≥0.9 precision), clustering, summarization, tagging, impact scoring
-- **Database**: PostgreSQL with pgvector for semantic search and embeddings
-- **Broadcasting**: Email, LinkedIn, WhatsApp, Newsletter, Blog
-- **Frontend**: Modern React UI with sorting, filtering, favorites, and sharing
-- **API**: REST API with FastAPI, automatic OpenAPI docs
-- **Admin Panel**: Manage sources, refresh feeds, monitor system
+1. **Ingest** — 31 feeds (OpenAI, DeepMind, TechCrunch, The Verge, Ars Technica, WIRED, MIT Technology
+   Review, BBC, Guardian, Politico, NYT, CNBC, Axios, Semafor, The Register, ZDNET, Engadget, Futurism,
+   TechRadar, Mashable, Business Insider, SiliconANGLE, Computerworld, The Next Web, Analytics India
+   Magazine, Synced, The Decoder, Techmeme, Hacker News, MIT News, Google).
+2. **Relevance filter** — AI-native publishers are taken whole; general technology feeds pass a keyword
+   list so unrelated tech news stays out.
+3. **Vectorise** — headline tokens, stopwords removed, plurals folded, TF-IDF with sub-linear term
+   frequency and L2 normalisation.
+4. **Candidates** — an inverted index over each headline's ten most weighted terms, so only headlines
+   sharing at least two rare terms are compared.
+5. **Merge** — cosine ≥ 0.14 (calibrated), published within 96 hours, and the joining article must link
+   to at least three members of the group (two while the group is that small). Three links is what stops
+   a single shared article from chaining unrelated stories together.
+6. **Name it** — the most central member supplies the headline; a member whose own summary talks about
+   that headline supplies the dek; the publisher's image illustrates it.
 
-## 🚀 Quick Start
+Measured on 53 hand-labelled real headline pairs, against the live corpus: **precision 0.74, recall 0.87,
+F1 0.80**. The Method page shows the run, the confusion matrix and every pair with its decision.
 
-### Prerequisites
-- Docker & Docker Compose
-- Node.js 18+ (for frontend development)
-- Python 3.11+ (for backend development)
+## API
 
-### Setup
+| Endpoint | Returns |
+| --- | --- |
+| `GET /health` | status, version, article and story counts, ingest state |
+| `GET /api/stories?category=&q=&sort=latest\|coverage&min_sources=&limit=&offset=` | clustered stories with every member article |
+| `GET /api/stories/{id}` | one story with coverage, cohesion, keyphrases, related stories |
+| `GET /api/categories` | category counts |
+| `GET /api/sources` | every feed with last fetch, HTTP status and article count |
+| `GET /api/stats` | corpus totals, top stories, per-source counts |
+| `GET /api/method` | threshold, window, feed count, labelled-pair count |
+| `GET /api/eval/clustering?threshold=` | live evaluation of the merge rule |
+| `POST /api/eval/similarity` | score one headline pair against the live corpus |
+| `POST /api/refresh` | trigger an ingest (409 if one is already running) |
 
-1. **Clone and setup environment**
+## Run it locally
+
 ```bash
-cd ai-news-dashboard
-cp infra/.env.example .env
-```
-
-2. **Update environment variables** in `.env` with your API keys
-
-3. **Start with Docker Compose**
-```bash
-docker-compose -f infra/docker-compose.yml up
-```
-
-4. **Access the application**
-- Frontend: http://localhost:3000
-- Backend API: http://localhost:8000
-- API Docs: http://localhost:8000/docs
-
-## 📁 Project Structure
-
-```
-ai-news-dashboard/
-├── backend/               # FastAPI backend
-│   ├── ingestion/        # News fetchers (RSS, arXiv, HN, etc.)
-│   ├── processing/       # Dedup, tagging, scoring, embeddings
-│   ├── api/              # FastAPI endpoints
-│   ├── db/               # Database models and migrations
-│   ├── broadcast/        # Email, LinkedIn, WhatsApp, etc.
-│   ├── ai/               # LLM integration, caption generation
-│   ├── config.py         # Configuration
-│   ├── worker.py         # Celery tasks
-│   └── requirements.txt
-├── frontend/             # Next.js frontend
-│   ├── src/
-│   │   ├── app/          # Next.js app routes
-│   │   ├── components/   # React components
-│   │   ├── hooks/        # Custom hooks
-│   │   ├── lib/          # Utilities and API client
-│   │   └── types/        # TypeScript types
-│   ├── package.json
-│   └── Dockerfile
-├── infra/                # Infrastructure
-│   ├── docker-compose.yml
-│   ├── nginx/
-│   ├── postgres/
-│   ├── redis/
-│   └── .env.example
-├── docs/                 # Documentation
-│   ├── architecture.md
-│   ├── schema.md
-│   ├── api.md
-│   └── decisions.md
-├── tests/                # Tests
-└── README.md
-```
-
-## 🛠️ Development
-
-### Backend Development
-```bash
+# API
 cd backend
-python -m venv venv
-source venv/bin/activate  # On Windows: venv\Scripts\activate
-pip install -r requirements.txt
+python3 -m venv .venv && ./.venv/bin/pip install -r requirements-dev.txt
+./.venv/bin/uvicorn app.main:app --reload --port 8000   # first boot ingests the feeds
 
-# Run migrations
-alembic upgrade head
-
-# Start server
-uvicorn api.main:app --reload
-```
-
-### Frontend Development
-```bash
+# Frontend
 cd frontend
 npm install
-npm run dev
+npm run dev        # http://localhost:5173, talks to localhost:8000
 ```
 
-## 📊 Database Schema
+Tests: `cd backend && ./.venv/bin/python -m pytest -q` (21 tests, no network).
 
-- **sources**: News sources configuration
-- **news_items**: Aggregated articles with embeddings
-- **users**: User accounts with roles
-- **favorites**: User bookmarked articles
-- **broadcast_logs**: Tracking of broadcasts
+## Known limitations
 
-## 🔌 API Endpoints
+- **Headlines only.** Vectors come from titles; summaries are used for keyphrases. Outlets that word the
+  same event very differently are missed, which is the ~13% false-negative rate above.
+- **Near-misses merge.** ~26% of merges at this threshold group two related-but-distinct headlines. The
+  threshold is the dial.
+- **English only.** The tokeniser and stopword list are English.
+- **Ephemeral database.** On a free Render instance the disk is not persistent, so a restart re-reads the
+  feeds. The page never shows a story it cannot attribute, so nothing is lost that the feeds cannot
+  supply.
+- **Some publishers ship no usable image.** Those stories show a typographic tile instead of a borrowed
+  photo.
+- **Feed availability varies.** Two publishers (Guardian, MIT News) reject non-browser clients; the ingest
+  falls back to a second HTTP client for them, and the feeds table on /method shows each source's real
+  last status.
 
-### News
-- `GET /api/news` - Get news feed (sortable by date/impact/source)
-- `GET /api/news/{id}` - Get single article
+## Layout
 
-### Favorites
-- `GET /api/favorites` - List favorites
-- `POST /api/favorites/{news_id}` - Add to favorites
-- `DELETE /api/favorites/{news_id}` - Remove from favorites
-
-### Broadcasting
-- `POST /api/broadcast/email` - Send via email
-- `POST /api/broadcast/linkedin` - Share to LinkedIn
-- `POST /api/broadcast/whatsapp` - Send via WhatsApp
-- `POST /api/broadcast/newsletter` - Add to newsletter
-- `POST /api/broadcast/blog` - Publish as blog
-
-### Admin
-- `GET /api/sources` - List sources
-- `POST /api/refresh` - Refresh all news
-
-## 📈 Performance Metrics
-
-- **Ingestion Latency**: < 15 minutes (from source to dashboard)
-- **Deduplication Precision**: ≥ 0.9
-- **API Response Time**: < 200ms (50-item feed)
-- **Uptime**: ≥ 90% (ingestion pipeline)
-
-## 🚀 Deployment
-
-### Fly.io
-```bash
-fly deploy
 ```
-
-### Render
-Push to GitHub and connect repository to Render
-
-### Docker
-```bash
-docker build -t ai-news-dashboard:latest .
-docker run -p 3000:3000 -p 8000:8000 ai-news-dashboard:latest
+backend/   FastAPI + SQLite: ingestion, clustering, evaluation, API
+frontend/  Vite + React + TypeScript: the reader
+docs/      deploy notes and screenshots
 ```
-
-## 🔐 Environment Variables
-
-Required environment variables (see `infra/.env.example`):
-- `DATABASE_URL`: PostgreSQL connection string
-- `OPENAI_API_KEY`: For summarization
-- `SMTP_SERVER`, `SENDER_EMAIL`, `SENDER_PASSWORD`: For email
-- `LINKEDIN_ACCESS_TOKEN`: For LinkedIn sharing
-- `YOUTUBE_API_KEY`: For YouTube fetcher
-- `JWT_SECRET`: For authentication
-
-## 🧪 Testing
-
-```bash
-# Backend tests
-pytest tests/
-
-# Frontend tests
-npm run test
-```
-
-## 📚 Documentation
-
-- [Architecture Overview](./docs/architecture.md)
-- [Database Schema](./docs/schema.md)
-- [API Reference](./docs/api.md)
-- [Technology Decisions](./docs/decisions.md)
-
-## 🤝 Contributing
-
-1. Create a feature branch (`git checkout -b feature/amazing-feature`)
-2. Commit changes (`git commit -m 'Add amazing feature'`)
-3. Push to branch (`git push origin feature/amazing-feature`)
-4. Open a Pull Request
-
-## 📄 License
-
-This project is licensed under the MIT License - see LICENSE file for details.
-
-## 👥 Authors
-
-- AI News Dashboard Team
-
-## 🙏 Acknowledgments
-
-- All data sources: OpenAI, Google AI, Anthropic, arXiv, Hacker News, Reddit, YouTube, Product Hunt, Papers with Code
-- Libraries: FastAPI, Next.js, SQLAlchemy, Sentence Transformers
