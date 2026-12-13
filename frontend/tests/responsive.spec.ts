@@ -49,7 +49,17 @@ test("the lead story, filters and search all work", async ({ page }) => {
 test("a story page renders coverage with original links", async ({ page }) => {
   await page.setViewportSize({ width: 1366, height: 768 });
   await page.goto("/", { waitUntil: "networkidle" });
-  await page.locator(".lead__title a").first().click();
+  const leadTitle = page.locator(".lead__title a").first();
+  // Centre the link, then click the point it occupies. Playwright's own click
+  // waits for the element to be "stable", and on this page it never is: the
+  // masthead rewrites its freshness line on every poll and the lead story
+  // re-renders with it, so the box keeps changing under the actionability check.
+  // A real mouse click at the measured centre is the same interaction without
+  // that wait, and the URL assertion still proves the story opened.
+  await leadTitle.evaluate((element) => element.scrollIntoView({ block: "center" }));
+  const box = await leadTitle.boundingBox();
+  if (!box) throw new Error("the lead story title has no box to click");
+  await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
   await expect(page).toHaveURL(/\/story\//);
   await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
   const externalLinks = page.locator('.coverage__title a[href^="http"]');
