@@ -34,6 +34,14 @@ IMAGE_FETCH_BUDGET = int(os.environ.get("NEWS_IMAGE_BUDGET", "40"))
 # small; the rest warm on later cycles and on demand.
 IMAGE_WARM_BUDGET = int(os.environ.get("NEWS_IMAGE_WARM_BUDGET", "60"))
 
+# Memory is the binding constraint on a 512 MB instance. Feeds are fetched and
+# parsed in small batches and released before the next batch starts, and images
+# are decoded by a pool of two.
+FEED_BATCH = int(os.environ.get("NEWS_FEED_BATCH", "4"))
+FEED_MAX_BYTES = int(os.environ.get("NEWS_FEED_MAX_BYTES", str(8 * 1024 * 1024)))
+IMAGE_WORKERS = int(os.environ.get("NEWS_IMAGE_WORKERS", "2"))
+IMAGE_MAX_PIXELS = int(os.environ.get("NEWS_IMAGE_MAX_PIXELS", "24000000"))
+
 HTTP_TIMEOUT_SECONDS = float(os.environ.get("NEWS_HTTP_TIMEOUT", "15"))
 
 # A browser-shaped UA. Two publishers (The Guardian, MIT News) answer 403 to a

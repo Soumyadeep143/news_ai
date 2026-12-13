@@ -1,5 +1,6 @@
 """Fetch the feeds, normalise what comes back, store it, then re-cluster."""
 
+import gc
 import hashlib
 import html
 import json
@@ -14,7 +15,9 @@ from urllib.parse import parse_qsl, urlencode, urlparse, urlunparse
 import feedparser
 import httpx
 
-from . import config, db
+import resource
+
+from . import config, db, images
 from .cluster import cluster_articles
 from .feeds import SOURCES
 from .relevance import is_ai_article
@@ -236,8 +239,10 @@ def fill_missing_images(budget: int) -> int:
             else:
                 db.set_article_image(row["id"], None, "unavailable")
 
-        with ThreadPoolExecutor(max_workers=8) as pool:
-            list(pool.map(work, rows))
+        with ThreadPoolExecutor(max_workers=config.IMAGE_WORKERS) as pool:
+            for start in range(0, len(rows), 10):
+                list(pool.map(work, rows[start : start + 10]))
+                gc.collect()
     return counter["found"]
 
 
@@ -293,8 +298,7 @@ def warm_images(budget: int) -> int:
             return 0
         return 1
 
-    with ThreadPoolExecutor(max_workers=3) as pool:
-        return sum(pool.map(work, urls))
+    return images.warm(urls, width=480, workers=config.IMAGE_WORKERS)
 
 
 def run_ingest(trigger: str = "manual") -> Dict:
@@ -330,6 +334,9 @@ def run_ingest(trigger: str = "manual") -> Dict:
                 continue
             due.append(source)
 
+        summary["feeds_skipped"] = len(skipped)
+        peak_articles = 0
+
         with httpx.Client(timeout=config.HTTP_TIMEOUT_SECONDS, follow_redirects=True) as client:
             def work(source):
                 try:
@@ -338,25 +345,35 @@ def run_ingest(trigger: str = "manual") -> Dict:
                     log.warning("feed %s failed: %s", source["id"], exc)
                     return source, ([], "error", None, 0, 0)
 
-            with ThreadPoolExecutor(max_workers=8) as pool:
-                results = list(pool.map(work, due))
+            # Feeds are parsed in small batches and written to the database
+            # before the next batch starts, so the parsed entries of thirty-one
+            # feeds are never all alive at once. That is the memory bound.
+            batch_size = max(1, config.FEED_BATCH)
+            for start in range(0, len(due), batch_size):
+                batch = due[start : start + batch_size]
+                with ThreadPoolExecutor(max_workers=batch_size) as pool:
+                    results = list(pool.map(work, batch))
 
-        summary["feeds_skipped"] = len(skipped)
-        for source, (articles, status, http_status, items_seen, filtered) in results:
-            if status == "ok":
-                summary["feeds_ok"] += 1
-                summary["articles_new"] += db.insert_articles(articles)
-            else:
-                summary["feeds_failed"] += 1
-            summary["articles_seen"] += items_seen
-            summary["filtered_out"] += filtered
-            db.record_feed_status(
-                source["id"],
-                status,
-                None if status == "ok" else f"HTTP {http_status}",
-                http_status,
-                items_seen,
-            )
+                peak_articles = max(peak_articles, sum(len(articles) for _, (articles, *_rest) in results))
+                for source, (articles, status, http_status, items_seen, filtered) in results:
+                    if status == "ok":
+                        summary["feeds_ok"] += 1
+                        summary["articles_new"] += db.insert_articles(articles)
+                    else:
+                        summary["feeds_failed"] += 1
+                    summary["articles_seen"] += items_seen
+                    summary["filtered_out"] += filtered
+                    db.record_feed_status(
+                        source["id"],
+                        status,
+                        None if status == "ok" else f"HTTP {http_status}",
+                        http_status,
+                        items_seen,
+                    )
+                results = None  # release this batch before the next fetch
+                gc.collect()
+
+        summary["peak_articles_in_memory"] = peak_articles
 
         rows = db.articles_since(config.FEED_WINDOW_DAYS)
         clusters = cluster_articles(rows)
@@ -373,6 +390,9 @@ def run_ingest(trigger: str = "manual") -> Dict:
             summary["images_warmed"] = warm_images(config.IMAGE_WARM_BUDGET)
         except Exception as exc:  # noqa: BLE001
             log.warning("image warm failed: %s", exc)
+
+        summary["peak_images_in_flight"] = images.peak_in_flight()
+        summary["peak_rss_mb"] = round(resource.getrusage(resource.RUSAGE_SELF).ru_maxrss / 1024, 1)
 
         db.finish_ingest_run(
             run_id,

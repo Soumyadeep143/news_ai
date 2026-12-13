@@ -18,6 +18,8 @@ from pathlib import Path
 from typing import Dict, Optional, Tuple
 from urllib.parse import urlparse
 
+import threading
+
 import httpx
 from PIL import Image
 
@@ -28,10 +30,30 @@ log = logging.getLogger("signal.images")
 CACHE_DIR = Path(os.environ.get("NEWS_IMAGE_CACHE", "/tmp/signal-images"))
 ALLOWED_WIDTHS = {320, 480, 640, 800, 1024, 1280, 1600}
 MAX_BYTES = 6 * 1024 * 1024
-MEMORY_BUDGET = 8 * 1024 * 1024
+MEMORY_BUDGET = 4 * 1024 * 1024
 
 _memory: Dict[str, bytes] = {}
 _memory_bytes = 0
+
+_in_flight = 0
+_peak_in_flight = 0
+_in_flight_lock = threading.Lock()
+
+
+def in_flight() -> int:
+    with _in_flight_lock:
+        return _in_flight
+
+
+def peak_in_flight() -> int:
+    with _in_flight_lock:
+        return _peak_in_flight
+
+
+def reset_peak() -> None:
+    global _peak_in_flight
+    with _in_flight_lock:
+        _peak_in_flight = _in_flight
 
 
 def allowed_url(url: str) -> bool:
@@ -68,17 +90,33 @@ def _remember(key: str, payload: bytes) -> None:
 
 
 def _encode(raw: bytes, width: int) -> Optional[bytes]:
+    """Decode, downscale and re-encode. Memory is capped, not hoped for.
+
+    A 6000x4000 JPEG is 24 million pixels: decoded as RGB that is 72 MB, and
+    three of those at once is what took the 512 MB instance down. `draft()`
+    makes the JPEG decoder hand back a smaller image in the first place, and
+    anything above IMAGE_MAX_PIXELS is refused rather than decoded.
+    """
     try:
         image = Image.open(io.BytesIO(raw))
+        if image.width * image.height > config.IMAGE_MAX_PIXELS:
+            return None
+        try:
+            image.draft("RGB", (width * 2, width * 3))
+        except Exception:  # noqa: BLE001 - draft is a JPEG optimisation only
+            pass
         image.load()
     except Exception:  # noqa: BLE001 - a broken image is not a server error
         return None
-    if image.mode not in ("RGB", "RGBA"):
-        image = image.convert("RGB")
-    image.thumbnail((width, width * 3), Image.LANCZOS)
-    out = io.BytesIO()
-    image.save(out, format="WEBP", quality=80, method=4)
-    return out.getvalue()
+    try:
+        if image.mode not in ("RGB", "RGBA"):
+            image = image.convert("RGB")
+        image.thumbnail((width, width * 3), Image.LANCZOS)
+        out = io.BytesIO()
+        image.save(out, format="WEBP", quality=80, method=4)
+        return out.getvalue()
+    finally:
+        image.close()
 
 
 def fetch_and_encode(url: str, width: int) -> Optional[Tuple[bytes, str]]:
@@ -103,6 +141,19 @@ def fetch_and_encode(url: str, width: int) -> Optional[Tuple[bytes, str]]:
     if not allowed_url(url):
         log.info("refused image host: %s", url[:120])
         return None
+
+    global _in_flight, _peak_in_flight
+    with _in_flight_lock:
+        _in_flight += 1
+        _peak_in_flight = max(_peak_in_flight, _in_flight)
+    try:
+        return _fetch_and_encode_locked(url, width, key, path)
+    finally:
+        with _in_flight_lock:
+            _in_flight -= 1
+
+
+def _fetch_and_encode_locked(url: str, width: int, key: str, path: Path) -> Optional[Tuple[bytes, str]]:
 
     try:
         with httpx.Client(timeout=12, follow_redirects=True) as client:
@@ -133,12 +184,20 @@ def fetch_and_encode(url: str, width: int) -> Optional[Tuple[bytes, str]]:
     return payload, "image/webp"
 
 
-def warm(urls: list, width: int = 800) -> int:
-    """Pre-encode the images a page will ask for first."""
+def warm(urls: list, width: int = 800, workers: int = 2) -> int:
+    """Pre-encode the images a page will ask for first, a couple at a time."""
+    import gc
     from concurrent.futures import ThreadPoolExecutor
+
+    reset_peak()
 
     def work(url: str) -> int:
         return 1 if fetch_and_encode(url, width) else 0
 
-    with ThreadPoolExecutor(max_workers=6) as pool:
-        return sum(pool.map(work, [url for url in urls if url]))
+    targets = [url for url in urls if url]
+    warmed = 0
+    with ThreadPoolExecutor(max_workers=workers) as pool:
+        for start in range(0, len(targets), 10):
+            warmed += sum(pool.map(work, targets[start : start + 10]))
+            gc.collect()
+    return warmed
