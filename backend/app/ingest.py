@@ -261,13 +261,17 @@ def warm_images(budget: int) -> int:
         ).fetchall()
 
     urls = [row["image_url"] for row in rows]
-    warmed = 0
-    for url in urls:
+    if not urls:
+        return 0
+
+    def work(url: str) -> int:
         if images.fetch_and_encode(url, 480) is None:
             db.mark_image_unavailable(url)
-        else:
-            warmed += 1
-    return warmed
+            return 0
+        return 1
+
+    with ThreadPoolExecutor(max_workers=6) as pool:
+        return sum(pool.map(work, urls))
 
 
 def run_ingest(trigger: str = "manual") -> Dict:
