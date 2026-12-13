@@ -17,7 +17,7 @@ import httpx
 
 import resource
 
-from . import config, db, images
+from . import config, db, memory
 from .cluster import cluster_articles
 from .feeds import SOURCES
 from .relevance import is_ai_article
@@ -258,52 +258,6 @@ def feed_is_due(streak: int, last_attempt: Optional[str], now: datetime, refresh
     return now - db.parse_iso(last_attempt) >= timedelta(minutes=wait_minutes)
 
 
-def warm_images(budget: int) -> int:
-    """Fetch and encode the images the next page load will ask for.
-
-    Two jobs: it retires publisher images that cannot be fetched, so a reader
-    never requests a dead URL, and it pre-encodes the ones that work, so the
-    first visitor gets a cached WebP instead of a cold proxy hop.
-    """
-    from . import images
-
-    # Warm what the first screen of each ordering will ask for: the newest
-    # stories and the most-covered ones. Warming by article recency alone left
-    # the coverage view asking for images nobody had fetched yet.
-    with db.connect() as conn:
-        rows = conn.execute(
-            """
-            SELECT DISTINCT image_url FROM (
-                SELECT image_url, last_published AS rank FROM clusters
-                WHERE image_url IS NOT NULL AND image_url != ''
-                ORDER BY last_published DESC LIMIT ?
-            )
-            UNION
-            SELECT DISTINCT image_url FROM (
-                SELECT image_url, source_count FROM clusters
-                WHERE image_url IS NOT NULL AND image_url != ''
-                ORDER BY source_count DESC, last_published DESC LIMIT ?
-            )
-            """,
-            (budget, budget),
-        ).fetchall()
-
-    urls = [row["image_url"] for row in rows]
-    if not urls:
-        return 0
-
-    def work(url: str) -> int:
-        try:
-            images.fetch_and_encode(url, 480)
-            return 1
-        except images.Unavailable as exc:
-            if exc.definitive:
-                db.mark_image_unavailable(url)
-            return 0
-
-    return images.warm(urls, width=480, workers=config.IMAGE_WORKERS)
-
-
 def run_ingest(trigger: str = "manual") -> Dict:
     """Fetch every feed, store what is new, re-cluster, then look for images."""
     if not _refresh_lock.acquire(blocking=False):
@@ -339,7 +293,7 @@ def run_ingest(trigger: str = "manual") -> Dict:
 
         summary["feeds_skipped"] = len(skipped)
         peak_articles = 0
-        images.reset_container_peak()
+        memory.reset_container_peak()
 
         with httpx.Client(timeout=config.HTTP_TIMEOUT_SECONDS, follow_redirects=True) as client:
             def work(source):
@@ -376,7 +330,7 @@ def run_ingest(trigger: str = "manual") -> Dict:
                     )
                 results = None  # release this batch before the next fetch
                 gc.collect()
-                images.note_container_memory()
+                memory.note_container_memory()
 
         summary["peak_articles_in_memory"] = peak_articles
 
@@ -391,16 +345,9 @@ def run_ingest(trigger: str = "manual") -> Dict:
         except Exception as exc:  # noqa: BLE001 - images enhance, never block
             log.warning("image pass failed: %s", exc)
 
-        try:
-            summary["images_warmed"] = warm_images(config.IMAGE_WARM_BUDGET)
-        except Exception as exc:  # noqa: BLE001
-            log.warning("image warm failed: %s", exc)
-
-        summary["peak_images_in_flight"] = images.peak_in_flight()
         # Hand memory back to the operating system. Python keeps freed arenas in
         # the process, and a second ingest on the same process was what pushed
         # the instance over its limit.
-        images.clear_cache()
         gc.collect()
         try:
             import ctypes
@@ -412,8 +359,8 @@ def run_ingest(trigger: str = "manual") -> Dict:
         # The number the 512 MB limit actually applies to. peak_rss_mb is this
         # process's own resident peak and understated the container badly enough
         # that an OOM kill looked impossible from the summary alone.
-        images.note_container_memory()
-        summary["peak_container_mb"] = images.peak_container_mb()
+        memory.note_container_memory()
+        summary["peak_container_mb"] = memory.peak_container_mb()
 
         db.finish_ingest_run(
             run_id,

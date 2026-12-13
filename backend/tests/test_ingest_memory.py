@@ -1,14 +1,13 @@
 """The ingest path must stay inside a 512 MB instance.
 
 Render restarted the service on 13 December because a full ingest exceeded the
-memory limit. These tests bound what a single pass is allowed to hold: parsed
-feed entries are released batch by batch, and images are decoded by a small
-pool rather than all at once.
+memory limit. This test bounds what a single pass is allowed to hold: parsed feed
+entries are released batch by batch instead of all thirty-one feeds at once. The
+image decode that also lived here is gone: the browser loads publisher URLs now,
+so there is nothing to decode and nothing to bound.
 """
 
-import time
-
-from app import config, db, images, ingest
+from app import config, db, ingest
 
 
 def _fake_article(source_id: str, index: int) -> dict:
@@ -42,7 +41,6 @@ def test_full_ingest_holds_only_one_batch_of_articles(clean_db, monkeypatch):
         lambda client, source: ([_fake_article(source["id"], i) for i in range(per_feed)], "ok", 200, per_feed, 0),
     )
     monkeypatch.setattr(ingest, "fill_missing_images", lambda budget: 0)
-    monkeypatch.setattr(ingest, "warm_images", lambda budget: 0)
     monkeypatch.setattr(ingest, "cluster_articles", lambda rows, **kwargs: [])
 
     summary = ingest.run_ingest("test")
@@ -54,19 +52,3 @@ def test_full_ingest_holds_only_one_batch_of_articles(clean_db, monkeypatch):
     with db.connect() as conn:
         stored = conn.execute("SELECT COUNT(*) AS n FROM articles").fetchone()["n"]
     assert stored == len(sources) * per_feed
-
-
-def test_image_pool_never_decodes_more_than_its_workers(monkeypatch):
-    def slow_encode(url, width, key, path):
-        time.sleep(0.02)
-        return b"webp", "image/webp"
-
-    monkeypatch.setattr(images, "_fetch_and_encode_locked", slow_encode)
-    monkeypatch.setattr(images, "allowed_url", lambda url: True)
-    images._memory.clear()
-
-    urls = [f"https://example.com/{i}.jpg" for i in range(12)]
-    warmed = images.warm(urls, width=480, workers=config.IMAGE_WORKERS)
-
-    assert warmed == len(urls)
-    assert images.peak_in_flight() <= config.IMAGE_WORKERS

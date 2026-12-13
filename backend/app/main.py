@@ -1,17 +1,19 @@
 """Signal API: clustered AI news, read-only apart from a refresh trigger."""
 
+import ipaddress
 import json
 import logging
 import os
 import time
 from typing import Dict, List, Optional
+from urllib.parse import urlparse
 
 from fastapi import FastAPI, HTTPException, Query, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse, Response
 from pydantic import BaseModel, Field
 
-from . import config, db, eval as eval_module, images, ingest
+from . import config, db, eval as eval_module, ingest, memory
 from .feeds import CATEGORIES, SOURCES
 from .relevance import AI_NATIVE_SOURCES, PATTERNS
 from .text import parse_iso_safe, summary_matches
@@ -125,39 +127,45 @@ def health() -> Dict:
         "uptime_seconds": round(time.time() - STARTED_AT),
         "articles": articles,
         "stories": clusters,
-        "container_memory_mb": images.container_memory_mb(),
-        "image_decode_concurrency": images.CONCURRENCY,
+        "container_memory_mb": memory.container_memory_mb(),
         "ingest": ingest.state(),
     }
 
 
+def _public_image_url(url: str) -> bool:
+    """Public http(s) only, so this route cannot be used to reach a private host."""
+    parsed = urlparse(url)
+    if parsed.scheme not in ("http", "https") or not parsed.hostname:
+        return False
+    host = parsed.hostname
+    if host in {"localhost", "metadata.google.internal"} or host.endswith(".local"):
+        return False
+    try:
+        address = ipaddress.ip_address(host)
+    except ValueError:
+        return "." in host
+    return not (address.is_private or address.is_loopback or address.is_reserved or address.is_link_local)
+
+
 @app.get("/api/image")
 def image(url: str, w: int = 800) -> Response:
-    """A publisher image, resized to `w` and served as WebP from our origin."""
+    """Point the browser at the publisher's own image. Nothing is decoded here.
+
+    This used to resize and re-encode every image, which cost a decode per
+    request and took the container to its 512 MB limit under a single page load.
+    The route stays as a redirect because a deployed frontend still asks for it;
+    the current frontend loads the publisher URL directly and never calls this.
+    """
     if not url.startswith(("http://", "https://")):
         raise HTTPException(status_code=400, detail="url must be absolute http(s)")
-    try:
-        payload, media_type = images.fetch_and_encode(url, w)
-    except images.Unavailable as exc:
-        if exc.reason == "busy":
-            # Every decode slot is taken. Not the image's fault: ask the browser
-            # to come back, and do not retire the URL.
-            raise HTTPException(
-                status_code=503,
-                detail="image decoder busy",
-                headers={"Retry-After": "2"},
-            ) from exc
-        # Retire only a URL that will never work, so the next page load shows the
-        # typographic tile instead of asking again. A timeout is not evidence
-        # that the publisher's image is gone.
-        if exc.definitive:
-            db.mark_image_unavailable(url)
-        log.info("image unavailable (%s): %s", exc.reason, url[:120])
-        raise HTTPException(status_code=404, detail="image unavailable") from exc
+    if not _public_image_url(url):
+        raise HTTPException(status_code=400, detail="url must be public http(s)")
     return Response(
-        content=payload,
-        media_type=media_type,
-        headers={"Cache-Control": "public, max-age=86400, stale-while-revalidate=604800"},
+        status_code=307,
+        headers={
+            "Location": url,
+            "Cache-Control": "public, max-age=86400",
+        },
     )
 
 

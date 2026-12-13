@@ -32,7 +32,6 @@ IMAGE_FETCH_BUDGET = int(os.environ.get("NEWS_IMAGE_BUDGET", "40"))
 # The free instance has 512 MB. Warming every stored image at once crash-looped
 # it (server_failed -> server_available), so the budget and worker count stay
 # small; the rest warm on later cycles and on demand.
-IMAGE_WARM_BUDGET = int(os.environ.get("NEWS_IMAGE_WARM_BUDGET", "60"))
 
 # Memory is the binding constraint on a 512 MB instance. Feeds are fetched and
 # parsed in small batches and released before the next batch starts, and images

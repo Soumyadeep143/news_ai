@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { imageSrcSet, imageUrl } from "../api";
+import { imageUrl } from "../api";
 
 type MediaProps = {
   src: string | null;
@@ -25,16 +25,12 @@ export function Media({
   className,
   eager,
   priority,
-  sizes = "(min-width: 1080px) 40vw, (min-width: 640px) 50vw, 100vw",
-  widths = [480, 800, 1280],
 }: MediaProps) {
   const [failed, setFailed] = useState(false);
   if (src && !failed) {
     return (
       <img
-        src={imageUrl(src, widths[widths.length - 1])}
-        srcSet={imageSrcSet(src, widths)}
-        sizes={sizes}
+        src={imageUrl(src)}
         alt={alt}
         className={className}
         loading={eager ? "eager" : "lazy"}

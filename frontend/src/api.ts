@@ -9,14 +9,18 @@ export const API_BASE = (
 ).replace(/\/$/, "");
 
 /** Publisher images are served through our own resizing proxy, never hotlinked. */
-export function imageUrl(src: string | null | undefined, width: number): string {
-  if (!src) return "";
-  return `${API_BASE}/api/image?w=${width}&url=${encodeURIComponent(src)}`;
-}
-
-export function imageSrcSet(src: string | null | undefined, widths: number[]): string {
-  if (!src) return "";
-  return widths.map((width) => `${imageUrl(src, width)} ${width}w`).join(", ");
+/**
+ * The publisher's own image URL, used as-is.
+ *
+ * Signal used to proxy every image through the API to resize it and re-encode it
+ * as WebP. That cost the backend a decode per image, and a page load asking for
+ * twenty of them at once was enough to take a 512 MB container to its limit. The
+ * browser now loads the publisher's URL directly, which is what the image is
+ * anyway; `Media` falls back to a tile naming the publisher when one refuses to
+ * load.
+ */
+export function imageUrl(src: string | null | undefined): string {
+  return src ?? "";
 }
 
 export class ApiError extends Error {

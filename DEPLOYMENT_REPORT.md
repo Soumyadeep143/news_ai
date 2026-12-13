@@ -121,3 +121,31 @@ Changes now:
 
 The memory fault goes back to TESTING. What would make it VERIFIED: `peak_container_mb` staying under about
 350 MB across a full ingest and a twenty-image page load, with no `server_failed` event in between.
+
+## 22:30 IST — the decode path is gone rather than contained
+
+Bounding concurrency stopped the crash loop and did not stop the leak: three bursts of twenty-four uncached
+image requests walked the live container 168 -> 298 -> 398 -> 500 MB with one decode at a time and a trim at
+220 MB. The retained memory is allocator fragmentation that `malloc_trim` cannot return because the freed
+blocks are not at the top of the heap. A subprocess decoder would work, and it is the expensive answer to a
+problem that does not need to exist.
+
+The backend no longer decodes images at all:
+
+- `app/images.py` is deleted. What remains is `app/memory.py`: the cgroup reader, the peak tracker, and
+  nothing else.
+- `GET /api/image` answers `307` with `Location` set to the publisher's URL, behind the same public-host guard,
+  so the deployed frontend keeps working until it ships the next build and nothing decodes in between.
+- The ingest no longer warms images. `fill_missing_images` still reads article pages for a share image; that is
+  HTML, not pixels.
+- The frontend loads the publisher's URL directly (`imageUrl` returns it unchanged) and `Media` keeps its
+  on-error tile, which is the only fallback now.
+
+Cost of this choice, measured and not hidden: publisher originals are full size, so a card that used to
+receive a 30 KB WebP may now receive a 9 MB JPEG, and the LCP work that motivated the proxy is partly undone.
+The trade is a container that stays flat against a reader's bandwidth and the publisher's own caching. If the
+bandwidth cost turns out to matter, the next step is the frontend's optimizer or a CDN, not a decoder in this
+container.
+
+Tests: 30 pass. The image route must redirect rather than decode, it must refuse private hosts, and `images.py`
+must not come back.
