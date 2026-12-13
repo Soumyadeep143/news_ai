@@ -1296,3 +1296,10 @@ table.data tr:last-child td {
     margin-bottom: 0.15rem;
   }
 }
+
+/* A phone gets one line of dek per card, not three. */
+@media (max-width: 480px) {
+  .card__dek {
+    -webkit-line-clamp: 1;
+  }
+}

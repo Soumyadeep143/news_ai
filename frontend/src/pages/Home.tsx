@@ -8,7 +8,12 @@ import { Filters } from "../components/Filters";
 import { Rail } from "../components/Rail";
 import { EmptyState, ErrorState, FeedSkeleton } from "../components/States";
 
-const PAGE = 24;
+// A phone should not be handed twenty-four cards in one column. The first page
+// is smaller there, and "load more" takes the reader further.
+function pageSize(): number {
+  if (typeof window === "undefined") return 24;
+  return window.innerWidth < 640 ? 10 : 24;
+}
 
 export function Home() {
   const [params, setParams] = useSearchParams();
@@ -22,6 +27,8 @@ export function Home() {
   const [total, setTotal] = useState(0);
   const [loading, setLoading] = useState(true);
   const [loadingMore, setLoadingMore] = useState(false);
+  const [slow, setSlow] = useState(false);
+  const size = useRef(pageSize());
   const [error, setError] = useState<string | null>(null);
   const [stats, setStats] = useState<Stats | null>(null);
   const [categories, setCategories] = useState<CategoryStat[]>([]);
@@ -45,7 +52,7 @@ export function Home() {
           q: debounced,
           sort,
           min_sources: multiOnly ? 2 : 1,
-          limit: PAGE,
+          limit: size.current,
           offset,
           lean: true,
         });
@@ -68,6 +75,17 @@ export function Home() {
   useEffect(() => {
     void load(0);
   }, [load]);
+
+  // A slept free instance can take a minute to answer the first request. Say so
+  // rather than showing an unexplained skeleton.
+  useEffect(() => {
+    if (!loading) {
+      setSlow(false);
+      return;
+    }
+    const timer = setTimeout(() => setSlow(true), 6000);
+    return () => clearTimeout(timer);
+  }, [loading]);
 
   useEffect(() => {
     void api.stats().then(setStats).catch(() => setStats(null));
@@ -112,6 +130,18 @@ export function Home() {
 
       {!error && loading && (
         <div className="shell section">
+          {slow && (
+            <div
+              className="banner"
+              role="status"
+              style={{ borderColor: "var(--rule)", background: "var(--paper-sunk)", color: "var(--ink-soft)" }}
+            >
+              <span>
+                Still waiting on the API. Signal runs on a free instance that sleeps when idle, so the first
+                request after a quiet spell can take up to a minute while it wakes and re-reads the feeds.
+              </span>
+            </div>
+          )}
           <FeedSkeleton />
         </div>
       )}
@@ -207,7 +237,7 @@ export function Home() {
                     onClick={() => void load(stories.length)}
                     disabled={loadingMore}
                   >
-                    {loadingMore ? "Loading…" : `Load ${Math.min(PAGE, total - stories.length)} more`}
+                    {loadingMore ? "Loading…" : `Load ${Math.min(size.current, total - stories.length)} more`}
                   </button>
                 </div>
               )}
