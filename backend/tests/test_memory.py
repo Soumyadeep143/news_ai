@@ -22,54 +22,6 @@ def test_the_peak_tracks_the_high_water_mark(monkeypatch):
     assert memory.peak_container_mb() == 320.0
 
 
-def test_the_page_is_handed_a_same_origin_image_path():
-    path = main._proxied_image_url("https://example.com/a.jpg")
-    assert path.startswith("/api/image?w="), "the page's CSP allows its own origin only"
-    assert "https%3A%2F%2Fexample.com%2Fa.jpg" in path
-    assert main._proxied_image_url(None) is None
-    assert main._proxied_image_url("") == ""
-
-
-def test_the_image_route_streams_instead_of_decoding(monkeypatch):
-    import httpx
-
-    class FakeUpstream:
-        status_code = 200
-        headers = {"content-type": "image/jpeg"}
-
-        def iter_bytes(self, size):
-            yield b"jpeg-bytes"
-
-        def close(self):
-            pass
-
-    class FakeClient:
-        def build_request(self, *args, **kwargs):
-            return object()
-
-        def send(self, request, stream=True):
-            return FakeUpstream()
-
-        def close(self):
-            pass
-
-    monkeypatch.setattr(httpx, "Client", lambda **kwargs: FakeClient())
-    response = main.image("https://example.com/a.jpg", 800)
-    from starlette.responses import StreamingResponse
-
-    assert isinstance(response, StreamingResponse), "the bytes stream, they are not buffered"
-    assert response.media_type == "image/jpeg"
-
-
-def test_the_image_route_refuses_private_hosts():
-    from fastapi import HTTPException
-    import pytest
-
-    for url in ("http://127.0.0.1/a.png", "http://10.0.0.5/a.png", "file:///etc/passwd"):
-        with pytest.raises(HTTPException):
-            main.image(url, 480)
-
-
 def test_no_decode_path_is_left_in_the_backend():
     import pathlib
 
@@ -87,3 +39,10 @@ def test_health_reports_container_memory(tmp_path, monkeypatch):
     payload = main.health()
     assert "container_memory_mb" in payload
     assert payload["status"] == "ok"
+
+
+def test_the_api_hands_out_publisher_image_urls():
+    """The page's CSP allows https images now, so no proxy hop is needed."""
+    assert not hasattr(main, "_proxied_image_url")
+    paths = {route.path for route in main.app.routes}
+    assert "/api/image" not in paths, "the bridge is gone; images come from the publisher"
