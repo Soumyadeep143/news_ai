@@ -26,3 +26,23 @@ cold-starting, and the lead image comes from the publisher's own server. Preconn
 the real fix and is not done.
 
 Not done yet: the frontend has no committed browser test.
+
+## 19:15 IST — frontend deploy blocker, named
+
+The Vercel project `ai-news-dashboard` had git deployments switched off at the project level
+(`gitProviderOptions.createDeployments = "disabled"`, `disableRepositoryDispatchEvents = true`) and the GitHub
+repository `Soumyadeep143/news_ai` has no webhooks at all, so a push never reaches Vercel. That is why
+commits `fe62469` (failure banner, retry) and `b371774` (ten stories on the first page below 640 px,
+one-line deks, cold-start message) are pushed but not live; the live frontend remains `3bd7db7`.
+
+I enabled git deployments on the project at 19:14 IST and pushed an empty commit (`67ebd8d`). No deployment
+was created, which points at the missing Vercel GitHub App installation rather than a setting:
+
+- Fix: install the Vercel GitHub App for `Soumyadeep143/news_ai` (github.com/apps/vercel), or reconnect the
+  project's git integration in the Vercel dashboard. Pushes then deploy with no API call.
+- Fallback: the deployment allowance resets at 18:46 IST on 14 December; one API deploy then.
+
+Backend deploys are unaffected: Render's GitHub App is installed, so pushes to `main` deploy the API.
+Current API: `861c018` live, no `server_failed` event since 13:21:24Z (checked 19:15 IST), health 200 on three
+consecutive requests, 378 articles, 258 stories. The 15–30 s uptimes in that window are the free instance
+sleeping and waking, not crashes.
