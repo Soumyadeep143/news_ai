@@ -97,7 +97,7 @@ export function Rail({
             <p style={{ margin: 0, fontSize: "0.78rem", color: "var(--muted)" }}>
               Most recent fetch {timeAgo(stats.feed_health.newest_fetch)} · oldest{" "}
               {timeAgo(stats.feed_health.oldest_fetch)}.{" "}
-              <Link to="/method" style={{ color: "var(--accent-ink)" }}>
+              <Link to="/method" className="tap" style={{ color: "var(--accent-ink)" }}>
                 Per-feed detail →
               </Link>
             </p>

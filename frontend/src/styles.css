@@ -1325,6 +1325,10 @@ table.data tr:last-child td {
   min-height: 24px;
   padding-block: 3px;
   margin-block: -3px;
+  /* A link alone in a paragraph is still a link in a text block, so it needs a
+     distinction other than colour (axe link-in-text-block). */
+  text-decoration: underline;
+  text-underline-offset: 2px;
 }
 
 /* The headline links to the same story as the image above it, so the image is an
