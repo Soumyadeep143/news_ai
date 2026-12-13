@@ -68,3 +68,45 @@ def test_an_empty_local_disk_still_returns_the_full_corpus(tmp_path, monkeypatch
     assert payload["source"] == "durable", "an empty disk must read the durable corpus"
     assert payload["total"] > 0
     assert payload["stories"], "and it must return stories, not an empty page"
+
+
+def test_publication_and_ingestion_times_are_kept_apart():
+    """A story dated by fetch time reads as fresh when it is not.
+
+    The payload carries both: last_published is when the publisher said it
+    happened, last_fetched is when this service read the feed. Swapping them is
+    the bug this test exists for, and it is invisible in a screenshot.
+    """
+    from app import main
+
+    cluster_row = {
+        "id": "st-test",
+        "title": "A story about a model release",
+        "summary": "A summary.",
+        "category": "Industry",
+        "image_url": None,
+        "image_source": "none",
+        "article_count": 1,
+        "source_count": 1,
+        "first_published": "2026-12-10T09:00:00+00:00",
+        "last_published": "2026-12-10T09:00:00+00:00",
+        "keyphrases": "[]",
+        "cohesion": 0.0,
+    }
+    article = {
+        "id": "a1",
+        "title": "A story about a model release",
+        "summary": "A summary.",
+        "url": "https://example.com/1",
+        "author": None,
+        "published_at": "2026-12-10T09:00:00+00:00",
+        "fetched_at": "2026-12-14T01:00:00+00:00",
+        "image_url": None,
+        "image_source": "none",
+        "source_id": "src",
+    }
+    payload = main._story_payload(cluster_row, [article], {}, include_articles=False)
+
+    assert payload["last_published"] == "2026-12-10T09:00:00+00:00", "publication time must stay publication time"
+    assert payload["last_fetched"] == "2026-12-14T01:00:00+00:00", "fetch time must be the fetch time"
+    assert payload["last_published"] != payload["last_fetched"], "four days apart must not collapse into one value"

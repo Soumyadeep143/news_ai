@@ -100,8 +100,14 @@ def _story_payload(cluster_row, articles: List, sources: Dict[str, Dict], includ
         "image_source": cluster_row["image_source"],
         "article_count": cluster_row["article_count"],
         "source_count": cluster_row["source_count"],
+        # Two different times, and the page must not confuse them: when the
+        # publisher said it happened, and when this service read the feed. A feed
+        # can hand over yesterday's article today, and a story dated by fetch time
+        # reads as news when it is not.
         "first_published": cluster_row["first_published"],
         "last_published": cluster_row["last_published"],
+        "first_fetched": min((m["fetched_at"] for m in members), default=None),
+        "last_fetched": max((m["fetched_at"] for m in members), default=None),
         "keyphrases": json.loads(cluster_row["keyphrases"] or "[]"),
         "cohesion": cluster_row["cohesion"],
         "lead_source": lead_source,

@@ -29,7 +29,7 @@ export function StoryCard({ story, eager }: { story: Story; eager?: boolean }) {
       </h3>
       {story.summary && <p className="card__dek">{story.summary}</p>}
       <div className="meta">
-        <span>{timeAgo(story.last_published)}</span>
+        <span title={`Published ${story.last_published}`}>Published {timeAgo(story.last_published)}</span>
         <span className="dot" aria-hidden="true" />
         <span>{plural(story.article_count, "article")}</span>
       </div>

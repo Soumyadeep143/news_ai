@@ -29,6 +29,8 @@ export type Story = {
   source_count: number;
   first_published: string;
   last_published: string;
+  first_fetched?: string | null;
+  last_fetched?: string | null;
   keyphrases: string[];
   cohesion: number;
   lead_source: SourceRef | null;

@@ -69,7 +69,7 @@ export function StoryPage() {
           </span>
           <span className="dot" aria-hidden="true" />
           <span>
-            Latest <strong>{timeAgo(story.last_published)}</strong>
+            Latest published <strong>{timeAgo(story.last_published)}</strong>
           </span>
         </div>
         <div className="source-row">
