@@ -164,3 +164,20 @@ def test_a_busy_decoder_is_not_a_dead_image(monkeypatch):
 def test_container_memory_is_reported_when_the_kernel_exposes_it():
     value = images.container_memory_mb()
     assert value is None or (isinstance(value, float) and value > 0)
+
+
+def test_the_heap_is_handed_back_when_the_container_is_large(monkeypatch):
+    calls = []
+    monkeypatch.setattr(images, "_trim_heap", lambda: calls.append(1))
+
+    monkeypatch.setattr(images, "container_memory_mb", lambda: 420.0)
+    assert images.return_memory_if_large() is True
+    assert calls == [1], "a container over the threshold must release its arenas"
+
+    monkeypatch.setattr(images, "container_memory_mb", lambda: 120.0)
+    assert images.return_memory_if_large() is False
+    assert calls == [1], "and must not trim on every request when it is small"
+
+
+def test_the_trim_threshold_is_below_the_container_limit():
+    assert 0 < images.TRIM_THRESHOLD_MB <= 400, "the limit is 512 MB; trim well before it"

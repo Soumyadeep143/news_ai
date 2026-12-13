@@ -204,9 +204,38 @@ def fetch_and_encode(url: str, width: int) -> Tuple[bytes, str]:
         with _in_flight_lock:
             _in_flight -= 1
         _slots.release()
+        # Outside the slot: the point is to shrink the heap before the next
+        # image allocates into it.
+        return_memory_if_large()
 
+
+# Decoding allocates large buffers and glibc keeps the freed arenas in the
+# process: three bursts of twenty-four images walked the container from 188 MB to
+# 512 MB without a single concurrent decode over the limit. Past this point the
+# heap is handed back to the kernel after each image.
+TRIM_THRESHOLD_MB = float(os.environ.get("NEWS_IMAGE_TRIM_THRESHOLD_MB", "300"))
 
 _peak_container_mb = 0.0
+
+
+def _trim_heap() -> None:
+    import ctypes
+    import gc
+
+    gc.collect()
+    try:
+        ctypes.CDLL("libc.so.6").malloc_trim(0)
+    except Exception:  # noqa: BLE001 - glibc only; harmless elsewhere
+        pass
+
+
+def return_memory_if_large() -> bool:
+    """Give the heap back once the container is using more than it needs."""
+    value = container_memory_mb()
+    if value is None or value < TRIM_THRESHOLD_MB:
+        return False
+    _trim_heap()
+    return True
 
 
 def note_container_memory() -> None:
