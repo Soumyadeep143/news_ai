@@ -13,6 +13,7 @@ to that member's own title, never to the story it would be shown beside.
 """
 
 from app import cluster, text
+from app.text import clean_summary
 
 
 def _article(article_id, url, title, summary, published, source):
@@ -94,3 +95,52 @@ def test_a_generic_ai_dek_is_not_attached_to_an_unrelated_headline():
         "Slotkin's AI committee push hits a wall",
         "Slotkin's push for a House AI committee hit a wall this week when the committee postponed its vote.",
     )
+
+
+def test_the_decoder_footer_is_stripped_not_just_the_post_footer():
+    """Live case: the article footer shared a word with the headline it sat under.
+
+    "The article X appeared first on The Decoder" survived the post-only pattern,
+    and the word "wall" in it matched "hits a wall" in the headline, so a wrong dek
+    scored two shared terms and passed the fit guard.
+    """
+    raw = (
+        "AI is improving rapidly even on hard-to-evaluate tasks like philosophical "
+        "reasoning. The article Messy, open-ended tasks might not be the permanent "
+        "wall for AI that critics expect appeared first on The Decoder"
+    )
+    assert clean_summary(raw) == (
+        "AI is improving rapidly even on hard-to-evaluate tasks like philosophical reasoning"
+    )
+
+
+def test_a_footer_past_the_cut_does_not_make_a_wrong_dek_look_right():
+    """The live case, end to end: two members, the footer beyond the shown text.
+
+    The Decoder blurb is long enough that "appeared first on The Decoder" fell past
+    the 300-character cut, so the guard judged text the reader never saw and the
+    word "wall" in the footer matched "hits a wall" in the headline. The story
+    should now have no dek rather than that one.
+    """
+    rows = [
+        _article(
+            "a-1", "https://example.com/1",
+            "Slotkin's AI committee push hits a wall",
+            "Some top House Democrats have already poured cold water on standing up a new AI committee.",
+            "2026-12-13T10:00:00+00:00", "politico",
+        ),
+        _article(
+            "a-2", "https://example.com/2",
+            "Messy, open-ended tasks might not be the permanent wall for AI that critics expect",
+            "AI is improving rapidly even on hard-to-evaluate tasks like philosophical reasoning and "
+            "legal analysis. The gains just arrive later, Benjamin Todd argues in a wide-ranging "
+            "analysis. Data from METR shows the length of tasks AI can handle doubles every two to "
+            "five months, and Todd thinks AI systems could speed up that progress by improving their "
+            "own learning algorithms. The article Messy, open-ended tasks might not be the permanent "
+            "wall for AI that critics expect appeared first on The Decoder",
+            "2026-12-13T11:00:00+00:00", "decoder",
+        ),
+    ]
+    clusters = cluster.cluster_articles(rows, threshold=0.0)
+    assert len(clusters) == 1
+    assert clusters[0]["summary"] == "", f"wrong dek survived: {clusters[0]['summary']}"

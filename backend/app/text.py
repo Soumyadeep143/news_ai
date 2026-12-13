@@ -50,7 +50,16 @@ def strip_html(raw: str) -> str:
 # "... The post <headline> appeared first on <site>", and CMSs append
 # "Continue reading" / "Read more" links.
 BOILERPLATE_TAILS = (
-    re.compile(r"\s*The post\s+.*?appeared first on\s+[^.]*\.?\s*$", re.IGNORECASE | re.DOTALL),
+    # "The post X appeared first on Y" and its siblings. The Decoder writes "The
+    # article X appeared first on The Decoder", which the post-only pattern missed:
+    # the sentence survived into a dek, and the word "wall" in it matched the
+    # headline it sat under, which is how a wrong dek passed the fit guard.
+    re.compile(
+        r"\s*(?:The|This)\s+(?:post|article|story)\b.*?"
+        r"(?:appeared first on|first appeared on|was first published on"
+        r"|was originally published on|originally appeared on)\s+[^.]*\.?\s*$",
+        re.IGNORECASE | re.DOTALL,
+    ),
     re.compile(r"\s*Continue reading.*$", re.IGNORECASE | re.DOTALL),
     re.compile(r"\s*Read more\s*[:\u2192>\-].*$", re.IGNORECASE | re.DOTALL),
     re.compile(r"\s*\[\s*(?:…|\.\.\.)\s*\]\s*$", re.IGNORECASE | re.DOTALL),

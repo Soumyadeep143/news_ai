@@ -198,7 +198,11 @@ def cluster_articles(
         # rather than shown beside an unrelated headline.
         summary = ""
         for _, _, idx in centrality:
-            candidate = clean_summary(rows[idx]["summary"] or "")
+            # Judge exactly the text a reader will see. The guard used to run on
+            # the untruncated feed text while the page showed the first 300
+            # characters, so a footer past the cut could carry the word that made
+            # a wrong dek look like it fitted the headline.
+            candidate = shorten(clean_summary(rows[idx]["summary"] or ""), 300)
             # Two guards, not one. The member's summary must agree with the
             # member's own title, and it must agree with the STORY's title - a
             # member can be self-consistent and still be a different story, which
@@ -208,7 +212,7 @@ def cluster_articles(
                 and summary_matches(rows[idx]["title"], candidate)
                 and _dek_fits_story(lead["title"], candidate)
             ):
-                summary = shorten(candidate, 300)
+                summary = candidate
                 break
 
         ordered = [lead_idx] + [i for _, _, i in centrality if i != lead_idx]
