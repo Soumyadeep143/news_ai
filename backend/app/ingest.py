@@ -293,10 +293,13 @@ def warm_images(budget: int) -> int:
         return 0
 
     def work(url: str) -> int:
-        if images.fetch_and_encode(url, 480) is None:
-            db.mark_image_unavailable(url)
+        try:
+            images.fetch_and_encode(url, 480)
+            return 1
+        except images.Unavailable as exc:
+            if exc.definitive:
+                db.mark_image_unavailable(url)
             return 0
-        return 1
 
     return images.warm(urls, width=480, workers=config.IMAGE_WORKERS)
 

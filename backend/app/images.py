@@ -29,8 +29,30 @@ log = logging.getLogger("signal.images")
 
 CACHE_DIR = Path(os.environ.get("NEWS_IMAGE_CACHE", "/tmp/signal-images"))
 ALLOWED_WIDTHS = {320, 480, 640, 800, 1024, 1280, 1600}
-MAX_BYTES = 6 * 1024 * 1024
+# Publisher originals are routinely 8-25 MB; a 6 MB ceiling refused a quarter of
+# the real corpus for no reader benefit. The download is streamed and aborted at
+# this cap, and the decode stays bounded by IMAGE_MAX_PIXELS, so a larger byte
+# budget costs one buffer, not a bigger picture in memory.
+MAX_BYTES = int(os.environ.get("NEWS_IMAGE_MAX_BYTES", str(24 * 1024 * 1024)))
+# A format Pillow cannot open (AVIF) is passed through only when it is small
+# enough to be worth sending as-is; otherwise the reader gets the typographic
+# tile instead of a multi-megabyte original.
+PASSTHROUGH_MAX_BYTES = int(os.environ.get("NEWS_IMAGE_PASSTHROUGH_MAX_BYTES", str(1_500_000)))
 MEMORY_BUDGET = 4 * 1024 * 1024
+
+
+class Unavailable(Exception):
+    """An image that could not be served.
+
+    `definitive` separates a URL that will never work (upstream 4xx, a video
+    served as an image, an original over the byte cap) from one that failed
+    this time (timeout, upstream 5xx). Only definitive failures retire the URL.
+    """
+
+    def __init__(self, reason: str, definitive: bool = True) -> None:
+        super().__init__(reason)
+        self.reason = reason
+        self.definitive = definitive
 
 _memory: Dict[str, bytes] = {}
 _memory_bytes = 0
@@ -107,12 +129,17 @@ def _encode(raw: bytes, width: int) -> Optional[bytes]:
     """
     try:
         image = Image.open(io.BytesIO(raw))
-        if image.width * image.height > config.IMAGE_MAX_PIXELS:
-            return None
+        # draft() first: it makes the JPEG decoder hand back a reduced image and
+        # updates image.size before anything is decoded. Checking the cap after it
+        # lets a 48 MP original through at a fraction of the pixels, while a PNG
+        # or WebP (no draft) is still refused on its header size alone.
         try:
             image.draft("RGB", (width * 2, width * 3))
         except Exception:  # noqa: BLE001 - draft is a JPEG optimisation only
             pass
+        if image.width * image.height > config.IMAGE_MAX_PIXELS:
+            image.close()
+            return None
         image.load()
     except Exception:  # noqa: BLE001 - a broken image is not a server error
         return None
@@ -127,12 +154,12 @@ def _encode(raw: bytes, width: int) -> Optional[bytes]:
         image.close()
 
 
-def fetch_and_encode(url: str, width: int) -> Optional[Tuple[bytes, str]]:
-    """Return (bytes, media type) for a publisher image, or None.
+def fetch_and_encode(url: str, width: int) -> Tuple[bytes, str]:
+    """Return (bytes, media type) for a publisher image.
 
-    Usually that is a resized WebP. Formats Pillow cannot open (AVIF, for one)
-    are passed through unchanged rather than dropped: the publisher's own bytes
-    are still a real image, and a modern format is already small.
+    Usually a resized WebP. Formats Pillow cannot open (AVIF, for one) pass
+    through unchanged when they are small enough. Raises Unavailable when the
+    image cannot be served, carrying whether the failure is definitive.
     """
     width = width if width in ALLOWED_WIDTHS else 800
     key = _cache_key(url, width)
@@ -148,7 +175,7 @@ def fetch_and_encode(url: str, width: int) -> Optional[Tuple[bytes, str]]:
 
     if not allowed_url(url):
         log.info("refused image host: %s", url[:120])
-        return None
+        raise Unavailable("refused host")
 
     global _in_flight, _peak_in_flight
     with _in_flight_lock:
@@ -161,29 +188,58 @@ def fetch_and_encode(url: str, width: int) -> Optional[Tuple[bytes, str]]:
             _in_flight -= 1
 
 
-def _fetch_and_encode_locked(url: str, width: int, key: str, path: Path) -> Optional[Tuple[bytes, str]]:
+def _download(url: str) -> Tuple[bytes, str]:
+    """Fetch an image, streaming it so a huge original cannot fill memory.
 
+    Raises Unavailable with the reason, and says whether retrying could help.
+    """
     try:
-        with httpx.Client(timeout=12, follow_redirects=True) as client:
-            response = client.get(
+        with httpx.Client(timeout=20, follow_redirects=True) as client:
+            with client.stream(
+                "GET",
                 url,
                 headers={"User-Agent": config.USER_AGENT, "Accept": "image/*"},
-            )
-        if response.status_code >= 400:
-            return None
-        if not response.headers.get("content-type", "").startswith("image/"):
-            return None
-        declared = int(response.headers.get("content-length") or 0)
-        if declared > MAX_BYTES or len(response.content) > MAX_BYTES:
-            return None
-    except httpx.HTTPError:
-        return None
+            ) as response:
+                return _read_response(response)
+    except httpx.HTTPError as exc:
+        raise Unavailable(f"fetch failed: {type(exc).__name__}", definitive=False) from exc
 
-    content_type = response.headers.get("content-type", "image/jpeg").split(";")[0]
-    payload = _encode(response.content, width)
+
+def _read_response(response) -> Tuple[bytes, str]:
+    """Validate a streaming response and read it under the byte cap."""
+    if response.status_code >= 400:
+        raise Unavailable(
+            f"upstream {response.status_code}",
+            definitive=response.status_code < 500,
+        )
+    content_type = response.headers.get("content-type", "").split(";")[0].strip().lower()
+    if not content_type.startswith("image/"):
+        # WIRED serves an MP4 clip at some of its image URLs.
+        raise Unavailable(f"not an image: {content_type or 'unknown'}")
+    declared = int(response.headers.get("content-length") or 0)
+    if declared > MAX_BYTES:
+        raise Unavailable(f"too large: {declared} bytes")
+    chunks = []
+    total = 0
+    for chunk in response.iter_bytes(65536):
+        total += len(chunk)
+        if total > MAX_BYTES:
+            raise Unavailable(f"too large: over {MAX_BYTES} bytes")
+        chunks.append(chunk)
+    if not chunks:
+        raise Unavailable("empty body")
+    return b"".join(chunks), content_type
+
+
+def _fetch_and_encode_locked(url: str, width: int, key: str, path: Path) -> Tuple[bytes, str]:
+    raw, content_type = _download(url)
+    payload = _encode(raw, width)
     if payload is None:
-        # Not decodable here (AVIF and friends): pass the publisher's bytes on.
-        return response.content, content_type
+        # Not decodable here (AVIF and friends), or refused on pixel count. The
+        # publisher's own bytes go out only when they are small enough to send.
+        if len(raw) <= PASSTHROUGH_MAX_BYTES:
+            return raw, content_type
+        raise Unavailable("undecodable or over the pixel cap")
     try:
         path.write_bytes(payload)
     except OSError:
@@ -200,7 +256,11 @@ def warm(urls: list, width: int = 800, workers: int = 2) -> int:
     reset_peak()
 
     def work(url: str) -> int:
-        return 1 if fetch_and_encode(url, width) else 0
+        try:
+            fetch_and_encode(url, width)
+            return 1
+        except Unavailable:
+            return 0
 
     targets = [url for url in urls if url]
     warmed = 0

@@ -1,0 +1,103 @@
+"""The image proxy's failure modes, one test per real failure seen in production.
+
+Each case here is a URL that came back 404 from the live proxy: a 25 MB Getty
+original, a 9.9 MB Politico original, a WIRED URL that serves an MP4 clip, and
+a host that answers 403 to anything.
+"""
+
+import io
+
+import httpx
+import pytest
+from PIL import Image
+
+from app import config, images
+
+
+class FakeResponse:
+    """Just enough of an httpx streaming response for _read_response."""
+
+    def __init__(self, status_code=200, content_type="image/jpeg", body=b"", declared=None):
+        self.status_code = status_code
+        self.headers = {"content-type": content_type}
+        if declared is not None:
+            self.headers["content-length"] = str(declared)
+        self._body = body
+
+    def iter_bytes(self, chunk_size=65536):
+        for start in range(0, len(self._body), chunk_size):
+            yield self._body[start : start + chunk_size]
+
+
+def big_jpeg(width=4000, height=3000) -> bytes:
+    image = Image.effect_noise((width, height), 90).convert("RGB")
+    out = io.BytesIO()
+    image.save(out, format="JPEG", quality=92)
+    return out.getvalue()
+
+
+def test_a_large_original_is_resized_instead_of_refused():
+    raw = big_jpeg()
+    assert len(raw) > 6 * 1024 * 1024, "the fixture must be bigger than the old 6 MB cap"
+    encoded = images._encode(raw, 480)
+    assert encoded is not None, "a 12 MP publisher JPEG must still produce a thumbnail"
+    assert len(encoded) < 200_000, "and it must come out as a small WebP"
+    with Image.open(io.BytesIO(encoded)) as out:
+        assert out.format == "WEBP"
+        assert out.width <= 480
+
+
+def test_a_pixel_bomb_is_still_refused():
+    # A PNG cannot use draft(), so the cap has to hold on the header size alone.
+    image = Image.effect_noise((4000, 4000), 90).convert("RGB")
+    out = io.BytesIO()
+    image.save(out, format="PNG")
+    assert images._encode(out.getvalue(), 480) is None
+
+
+def test_a_video_at_an_image_url_is_a_definitive_failure():
+    response = FakeResponse(content_type="video/mp4", body=b"\x00" * 2048)
+    with pytest.raises(images.Unavailable) as caught:
+        images._read_response(response)
+    assert caught.value.definitive is True
+
+
+def test_a_forbidden_host_is_a_definitive_failure():
+    with pytest.raises(images.Unavailable) as caught:
+        images._read_response(FakeResponse(status_code=403))
+    assert caught.value.definitive is True
+
+
+def test_a_server_error_is_worth_retrying():
+    with pytest.raises(images.Unavailable) as caught:
+        images._read_response(FakeResponse(status_code=503))
+    assert caught.value.definitive is False
+
+
+def test_an_original_over_the_byte_cap_is_a_definitive_failure():
+    response = FakeResponse(declared=images.MAX_BYTES + 1, body=b"\x00" * 16)
+    with pytest.raises(images.Unavailable) as caught:
+        images._read_response(response)
+    assert caught.value.definitive is True
+
+
+def test_a_stream_that_grows_past_the_cap_is_aborted():
+    body = b"\x00" * (images.MAX_BYTES + 1)
+    with pytest.raises(images.Unavailable) as caught:
+        images._read_response(FakeResponse(body=body))
+    assert caught.value.definitive is True
+
+
+def test_a_timeout_is_not_definitive(monkeypatch):
+    def boom(*args, **kwargs):
+        raise httpx.ConnectTimeout("too slow")
+
+    monkeypatch.setattr(httpx.Client, "stream", boom)
+    with pytest.raises(images.Unavailable) as caught:
+        images._download("https://example.com/a.jpg")
+    assert caught.value.definitive is False
+
+
+def test_the_byte_cap_is_larger_than_the_old_six_megabytes():
+    assert images.MAX_BYTES >= 16 * 1024 * 1024
+    assert config.IMAGE_MAX_PIXELS <= 8_000_000, "decode stays capped however big the download is"

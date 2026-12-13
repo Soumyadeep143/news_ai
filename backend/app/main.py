@@ -134,13 +134,16 @@ def image(url: str, w: int = 800) -> Response:
     """A publisher image, resized to `w` and served as WebP from our origin."""
     if not url.startswith(("http://", "https://")):
         raise HTTPException(status_code=400, detail="url must be absolute http(s)")
-    result = images.fetch_and_encode(url, w)
-    if result is None:
-        # Retire the dead URL so the next page load shows the typographic tile
-        # instead of asking for an image that will never arrive.
-        db.mark_image_unavailable(url)
-        raise HTTPException(status_code=404, detail="image unavailable")
-    payload, media_type = result
+    try:
+        payload, media_type = images.fetch_and_encode(url, w)
+    except images.Unavailable as exc:
+        # Retire only a URL that will never work, so the next page load shows the
+        # typographic tile instead of asking again. A timeout is not evidence
+        # that the publisher's image is gone.
+        if exc.definitive:
+            db.mark_image_unavailable(url)
+        log.info("image unavailable (%s): %s", exc.reason, url[:120])
+        raise HTTPException(status_code=404, detail="image unavailable") from exc
     return Response(
         content=payload,
         media_type=media_type,
