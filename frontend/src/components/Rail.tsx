@@ -75,7 +75,7 @@ export function Rail({
               </div>
             </dl>
             <p style={{ margin: "0.6rem 0 0", fontSize: "0.8rem" }}>
-              <Link to="/method" style={{ color: "var(--accent-ink)" }}>
+              <Link to="/method" className="tap" style={{ color: "var(--accent-ink)" }}>
                 How the merge rule works →
               </Link>
             </p>

@@ -1315,3 +1315,31 @@ table.data tr:last-child td {
     -webkit-line-clamp: 1;
   }
 }
+
+/* WCAG 2.2 AA 2.5.8 (target size, minimum 24x24). A link inside a sentence is
+   exempt; a standalone control is not. These get a real hit area without moving
+   the text: the padding is offset by an equal negative margin. */
+.tap {
+  display: inline-flex;
+  align-items: center;
+  min-height: 24px;
+  padding-block: 3px;
+  margin-block: -3px;
+}
+
+/* The headline links to the same story as the image above it, so the image is an
+   equivalent target for the criterion. Sized anyway: a thumb should not have to
+   find a 19 px line. */
+.card__title a {
+  display: inline-block;
+  padding-block: 3px;
+  margin-block: -3px;
+}
+
+/* Source names on the method page: a column of standalone links, not prose. */
+table.data td a {
+  display: inline-block;
+  min-height: 24px;
+  padding-block: 4px;
+  margin-block: -4px;
+}

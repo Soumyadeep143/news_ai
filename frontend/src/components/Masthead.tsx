@@ -45,7 +45,11 @@ export function Masthead({ categories, query, onQuery, onRefresh, refreshing, la
               style={{
                 background: "none",
                 border: 0,
-                padding: 0,
+                // 2.5.8: it reads as inline text but it is the only refresh
+                // control in the utility bar, so it gets a 24 px hit area.
+                padding: "3px 4px",
+                margin: "-3px -4px",
+                minHeight: 24,
                 font: "inherit",
                 letterSpacing: "inherit",
                 textTransform: "inherit",
