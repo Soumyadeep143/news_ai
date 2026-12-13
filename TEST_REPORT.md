@@ -21,13 +21,16 @@ Coverage of the parts that can be wrong:
 Frontend, Playwright against the live URL (`cd frontend && npx playwright test`):
 
 ```
-21 passed (31.7s)
+33 passed — 21 layout and workflow tests plus 12 console/failed-request tests
 ```
 
 - 12 viewport tests (320×568 to 1920×1080) asserting no horizontal overflow on the home page.
 - Lead story, category filter, search and the method page's measured metrics.
 - 6 axe scans (`@axe-core/playwright`, WCAG 2.0/2.1 A and AA) across `/` and `/method` at 390, 768 and 1366:
   no serious or critical violations.
+- 12 console and failed-request tests (`tests/console.spec.ts`): zero console errors and zero 4xx/5xx at every
+  viewport on the coverage ordering. `npx playwright test tests/console.spec.ts --reporter=line` → 12 passed
+  (27.9s).
 
 Not covered, and reported as a gap: no frontend unit tests. Viewport checks
 were run ad hoc with Puppeteer (see `RESPONSIVE_TEST_REPORT.md`); a Playwright suite committed to the repo is

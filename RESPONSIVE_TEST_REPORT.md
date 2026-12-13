@@ -54,3 +54,22 @@ Before that fix the same measurement showed one console error per desktop viewpo
 `media.wired.com` image the proxy could not fetch (404, later 502 while the instance was busy validating
 images). The URL is now retired at ingest, so the page asks for it once, never again, and the story shows
 the typographic tile instead.
+
+
+## Third pass — console and failed-request regression, all twelve viewports
+
+A committed suite (`frontend/tests/console.spec.ts`) now fails on any console error or any request that
+returns 4xx/5xx, on the coverage ordering, at all twelve viewports.
+
+```
+$ cd frontend && npx playwright test tests/console.spec.ts --reporter=line
+12 passed (27.9s)
+```
+
+Zero console errors and zero failed requests at 320x568, 360x800, 375x812, 390x844, 430x932, 600x960,
+768x1024, 1024x768, 1280x800, 1366x768, 1440x900 and 1920x1080, against the live URL.
+
+The last defect this caught was a dead `media.wired.com` image on a story card. Two fixes followed: the image
+proxy now retires a URL it cannot fetch from the `articles` and `clusters` rows (so it is never requested
+again and the card falls back to the typographic tile), and the warm pass now pre-encodes the images of the
+stories on the first screen of both orderings rather than the newest sixty articles.
