@@ -45,6 +45,32 @@ def strip_html(raw: str) -> str:
     return WS_RE.sub(" ", text).strip()
 
 
+# Publisher furniture that arrives in feed summaries. Each pattern runs to the end
+# of the string, because this is always a tail: WordPress appends
+# "... The post <headline> appeared first on <site>", and CMSs append
+# "Continue reading" / "Read more" links.
+BOILERPLATE_TAILS = (
+    re.compile(r"\s*The post\s+.*?appeared first on\s+[^.]*\.?\s*$", re.IGNORECASE | re.DOTALL),
+    re.compile(r"\s*Continue reading.*$", re.IGNORECASE | re.DOTALL),
+    re.compile(r"\s*Read more\s*[:\u2192>\-].*$", re.IGNORECASE | re.DOTALL),
+    re.compile(r"\s*\[\s*(?:…|\.\.\.)\s*\]\s*$", re.IGNORECASE | re.DOTALL),
+)
+
+
+def clean_summary(raw: str) -> str:
+    """Feed text with the publisher's own furniture taken off the end.
+
+    A footer is not a summary. Nine of sixty stories were showing one as their dek
+    on the front page, and one of them named a different article entirely.
+    """
+    text = strip_html(raw)
+    if not text:
+        return ""
+    for pattern in BOILERPLATE_TAILS:
+        text = pattern.sub("", text)
+    return text.strip(" .\u2014-")
+
+
 def singular(token: str) -> str:
     """Crude but predictable stemming: plurals only, and only when it is safe."""
     if len(token) > 4 and token.endswith("ies"):

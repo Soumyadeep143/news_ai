@@ -21,7 +21,7 @@ from . import config, db, memory, pg
 from .cluster import cluster_articles
 from .feeds import SOURCES
 from .relevance import is_ai_article
-from .text import normalize_title, shorten, strip_html
+from .text import clean_summary, normalize_title, shorten, strip_html
 
 log = logging.getLogger("signal.ingest")
 
@@ -103,14 +103,20 @@ def _entry_image(entry) -> Optional[str]:
 
 
 def _entry_summary(entry) -> str:
+    """The feed's own text, with the publisher's footer removed.
+
+    clean_summary runs here as well as in the cluster dek, because an article's
+    summary is shown on the story page: stripping only the cluster copy would
+    leave the boilerplate one click away.
+    """
     for key in ("summary", "description"):
         value = entry.get(key)
         if value:
-            text = strip_html(value)
+            text = clean_summary(value)
             if text:
                 return shorten(text, 600)
     for content in entry.get("content") or []:
-        text = strip_html((content or {}).get("value", ""))
+        text = clean_summary((content or {}).get("value", ""))
         if text:
             return shorten(text, 600)
     return ""

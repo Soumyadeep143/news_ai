@@ -23,6 +23,7 @@ from typing import Dict, List, Optional, Sequence
 
 from . import config
 from .text import (
+    clean_summary,
     build_tfidf,
     summary_matches,
     cosine,
@@ -178,8 +179,16 @@ def cluster_articles(
         # rather than shown beside an unrelated headline.
         summary = ""
         for _, _, idx in centrality:
-            candidate = (rows[idx]["summary"] or "").strip()
-            if len(candidate) > 60 and summary_matches(rows[idx]["title"], candidate):
+            candidate = clean_summary(rows[idx]["summary"] or "")
+            # Two guards, not one. The member's summary must agree with the
+            # member's own title, and it must agree with the STORY's title - a
+            # member can be self-consistent and still be a different story, which
+            # is how an unrelated lawsuit blurb became the dek on a committee story.
+            if (
+                len(candidate) > 60
+                and summary_matches(rows[idx]["title"], candidate)
+                and summary_matches(lead["title"], candidate, minimum=2)
+            ):
                 summary = shorten(candidate, 300)
                 break
 
