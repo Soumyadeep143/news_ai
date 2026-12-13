@@ -47,6 +47,7 @@ export function Home() {
           min_sources: multiOnly ? 2 : 1,
           limit: PAGE,
           offset,
+          lean: true,
         });
         if (id !== requestId.current) return;
         setTotal(result.total);

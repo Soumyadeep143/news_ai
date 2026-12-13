@@ -1,9 +1,23 @@
-const FALLBACK = "https://signal-news-api.onrender.com";
+// In production the API is proxied through the same origin (see vercel.json),
+// so the browser reuses the document's connection and the edge can cache both
+// the JSON and the resized images. Locally the dev server talks to uvicorn.
+const LOCAL_API = "http://localhost:8000";
 
 export const API_BASE = (
   (import.meta.env.VITE_API_BASE_URL as string | undefined) ??
-  (typeof window !== "undefined" && window.location.hostname === "localhost" ? "http://localhost:8000" : FALLBACK)
+  (typeof window !== "undefined" && window.location.hostname === "localhost" ? LOCAL_API : "")
 ).replace(/\/$/, "");
+
+/** Publisher images are served through our own resizing proxy, never hotlinked. */
+export function imageUrl(src: string | null | undefined, width: number): string {
+  if (!src) return "";
+  return `${API_BASE}/api/image?w=${width}&url=${encodeURIComponent(src)}`;
+}
+
+export function imageSrcSet(src: string | null | undefined, widths: number[]): string {
+  if (!src) return "";
+  return widths.map((width) => `${imageUrl(src, width)} ${width}w`).join(", ");
+}
 
 export class ApiError extends Error {
   status: number;
@@ -39,12 +53,14 @@ export const api = {
     min_sources?: number;
     limit?: number;
     offset?: number;
+    lean?: boolean;
   }) => {
     const query = new URLSearchParams();
     if (params.category && params.category !== "all") query.set("category", params.category);
     if (params.q) query.set("q", params.q);
     if (params.sort) query.set("sort", params.sort);
     if (params.min_sources) query.set("min_sources", String(params.min_sources));
+    if (params.lean) query.set("lean", "true");
     query.set("limit", String(params.limit ?? 24));
     query.set("offset", String(params.offset ?? 0));
     return request<import("./types").StoryList>(`/api/stories?${query.toString()}`);

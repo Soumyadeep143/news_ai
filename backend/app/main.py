@@ -8,10 +8,10 @@ from typing import Dict, List, Optional
 
 from fastapi import FastAPI, HTTPException, Query, Request
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import JSONResponse
+from fastapi.responses import JSONResponse, Response
 from pydantic import BaseModel, Field
 
-from . import config, db, eval as eval_module, ingest
+from . import config, db, eval as eval_module, images, ingest
 from .feeds import CATEGORIES, SOURCES
 from .relevance import AI_NATIVE_SOURCES, PATTERNS
 from .text import parse_iso_safe, summary_matches
@@ -60,7 +60,7 @@ def _sources_map() -> Dict[str, Dict]:
     return {row["id"]: dict(row) for row in rows}
 
 
-def _story_payload(cluster_row, articles: List, sources: Dict[str, Dict]) -> Dict:
+def _story_payload(cluster_row, articles: List, sources: Dict[str, Dict], include_articles: bool = True) -> Dict:
     members = []
     for article in articles:
         source = sources.get(article["source_id"], {})
@@ -84,7 +84,7 @@ def _story_payload(cluster_row, articles: List, sources: Dict[str, Dict]) -> Dic
         )
     members.sort(key=lambda m: m["published_at"], reverse=True)
     lead_source = members[0]["source"] if members else None
-    return {
+    payload = {
         "id": cluster_row["id"],
         "title": cluster_row["title"],
         "summary": cluster_row["summary"],
@@ -99,8 +99,18 @@ def _story_payload(cluster_row, articles: List, sources: Dict[str, Dict]) -> Dic
         "cohesion": cluster_row["cohesion"],
         "lead_source": lead_source,
         "sources": sorted({m["source"]["name"] for m in members}),
-        "articles": members,
+        "source_refs": sorted(
+            {(m["source"]["name"], m["source"]["brand"]) for m in members}
+        ),
+        "articles": members if include_articles else [],
     }
+    if not include_articles:
+        payload["source_refs"] = [
+            {"name": name, "brand": brand} for name, brand in payload["source_refs"]
+        ]
+    else:
+        payload.pop("source_refs", None)
+    return payload
 
 
 @app.get("/health")
@@ -116,6 +126,21 @@ def health() -> Dict:
         "stories": clusters,
         "ingest": ingest.state(),
     }
+
+
+@app.get("/api/image")
+def image(url: str, w: int = 800) -> Response:
+    """A publisher image, resized to `w` and served as WebP from our origin."""
+    if not url.startswith(("http://", "https://")):
+        raise HTTPException(status_code=400, detail="url must be absolute http(s)")
+    payload = images.fetch_and_encode(url, w)
+    if payload is None:
+        raise HTTPException(status_code=404, detail="image unavailable")
+    return Response(
+        content=payload,
+        media_type="image/webp",
+        headers={"Cache-Control": "public, max-age=86400, stale-while-revalidate=604800"},
+    )
 
 
 @app.get("/api/status")
@@ -198,6 +223,7 @@ def stories(
     min_sources: int = 1,
     limit: int = Query(24, ge=1, le=60),
     offset: int = Query(0, ge=0),
+    lean: bool = False,
 ) -> Dict:
     where = ["source_count >= ?"]
     params: List = [min_sources]
@@ -235,7 +261,9 @@ def stories(
                 grouped.setdefault(article["cluster_id"], []).append(article)
             source_map = _sources_map()
             for row in rows:
-                stories_payload.append(_story_payload(row, grouped.get(row["id"], []), source_map))
+                stories_payload.append(
+                    _story_payload(row, grouped.get(row["id"], []), source_map, include_articles=not lean)
+                )
 
     return {
         "total": total,

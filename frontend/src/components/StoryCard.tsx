@@ -14,6 +14,8 @@ export function StoryCard({ story, eager }: { story: Story; eager?: boolean }) {
             brand={story.lead_source?.brand}
             name={story.lead_source?.name}
             eager={eager}
+            sizes="(min-width: 1080px) 30vw, (min-width: 640px) 50vw, 100vw"
+            widths={[480, 800]}
           />
         </div>
       </Link>

@@ -9,6 +9,9 @@ export function LeadStory({ story }: { story: Story }) {
   for (const article of story.articles) {
     brands.set(article.source.name, article.source.brand);
   }
+  for (const ref of story.source_refs ?? []) {
+    brands.set(ref.name, ref.brand);
+  }
   const names = story.sources.slice(0, 6);
   return (
     <section className="lead" aria-labelledby="lead-title">
@@ -20,6 +23,9 @@ export function LeadStory({ story }: { story: Story }) {
             brand={story.lead_source?.brand}
             name={story.lead_source?.name}
             eager
+            priority
+            sizes="(min-width: 900px) 55vw, 100vw"
+            widths={[640, 800, 1280]}
           />
         </div>
       </Link>

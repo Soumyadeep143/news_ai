@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { imageSrcSet, imageUrl } from "../api";
 
 type MediaProps = {
   src: string | null;
@@ -7,21 +8,37 @@ type MediaProps = {
   name?: string;
   className?: string;
   eager?: boolean;
+  priority?: boolean;
+  sizes?: string;
+  widths?: number[];
 };
 
 /**
  * A publisher image, or an honest typographic tile naming the publisher.
  * Signal never draws a picture a source did not provide.
  */
-export function Media({ src, alt, brand = "#1d1a17", name = "Source", className, eager }: MediaProps) {
+export function Media({
+  src,
+  alt,
+  brand = "#1d1a17",
+  name = "Source",
+  className,
+  eager,
+  priority,
+  sizes = "(min-width: 1080px) 40vw, (min-width: 640px) 50vw, 100vw",
+  widths = [480, 800, 1280],
+}: MediaProps) {
   const [failed, setFailed] = useState(false);
   if (src && !failed) {
     return (
       <img
-        src={src}
+        src={imageUrl(src, widths[widths.length - 1])}
+        srcSet={imageSrcSet(src, widths)}
+        sizes={sizes}
         alt={alt}
         className={className}
         loading={eager ? "eager" : "lazy"}
+        fetchPriority={priority ? "high" : "auto"}
         decoding="async"
         referrerPolicy="no-referrer"
         onError={() => setFailed(true)}

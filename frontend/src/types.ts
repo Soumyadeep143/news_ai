@@ -32,6 +32,7 @@ export type Story = {
   cohesion: number;
   lead_source: SourceRef | null;
   sources: string[];
+  source_refs?: { name: string; brand: string }[];
   articles: Article[];
 };
 
