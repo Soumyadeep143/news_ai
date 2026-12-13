@@ -1,0 +1,30 @@
+# Test report — Signal
+
+Run 13 December 2026 in `backend/` with `./.venv/bin/python -m pytest -q`.
+
+```
+21 passed, 3 warnings in 0.25s
+```
+
+Coverage of the parts that can be wrong:
+
+- `tests/test_text.py` — HTML stripping and unescaping, stopword removal, plural folding, identical headlines
+  scoring 1.0, unrelated headlines scoring < 0.05, sentence-boundary truncation, title normalisation, and the
+  summary-matching guard that drops a round-up blurb attached to an unrelated headline.
+- `tests/test_cluster.py` — the same event across three outlets becoming one story with three sources; three
+  unrelated stories staying apart; the 96-hour window keeping distant reports apart; the short-title guard;
+  and cluster ids staying stable when member order changes.
+- `tests/test_api.py` — seeded database, then `/health`, `/api/stories`, `/api/stories/{id}` (200 and 404),
+  search hit and miss, `/api/stats`, `/api/sources`, `/api/eval/clustering`, `/api/eval/similarity`, and the
+  409 guard on `/api/refresh`. Startup network calls are monkeypatched out, so the suite runs offline.
+
+Not covered, and reported as a gap: no frontend unit tests and no committed browser test. Viewport checks
+were run ad hoc with Puppeteer (see `RESPONSIVE_TEST_REPORT.md`); a Playwright suite committed to the repo is
+the next step.
+
+Live verification performed against the deployed services:
+
+- `GET https://signal-news-api-7sjp.onrender.com/health` → 200, `{"status":"ok","articles":377,"stories":257}`
+- `GET /api/stats` → 377 articles, 257 stories, 65 multi-source, largest story 8 outlets, image coverage 0.9178
+- `GET /api/eval/clustering` → 53 pairs scored against the live corpus, precision 0.7143, recall 0.8696, F1 0.7843
+- `https://ai-news-dashboard-soumyadeep143s-projects.vercel.app/` → 200, renders live stories
