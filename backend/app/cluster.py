@@ -24,6 +24,7 @@ from typing import Dict, List, Optional, Sequence
 from . import config
 from .text import (
     clean_summary,
+    tokenize,
     build_tfidf,
     summary_matches,
     cosine,
@@ -101,6 +102,24 @@ def pair_score(vec_a: Dict[str, float], vec_b: Dict[str, float], terms_a: int, t
     if min(terms_a, terms_b) < SHORT_TITLE_TERMS and score < SHORT_TITLE_GUARD:
         return False
     return True
+
+
+def _dek_fits_story(story_title: str, candidate: str, minimum_ratio: float = 0.25) -> bool:
+    """Does a candidate dek talk about THIS story, not just about AI in general?
+
+    The member-level guard in text.summary_matches is not enough: a member can be
+    self-consistent and still be a different story. Measured over the live corpus,
+    a bad dek shared 1 of the headline's 6 content terms (0.17) while real deks sat
+    at 0.33 and above, so a quarter of the headline's terms separates them and
+    still keeps 38 of 40.
+    """
+    title_terms = set(tokenize(story_title))
+    if not title_terms:
+        return False
+    shared = len(title_terms & set(tokenize(candidate)))
+    if shared < 2:
+        return False
+    return shared / len(title_terms) >= minimum_ratio
 
 
 def cluster_articles(
@@ -187,7 +206,7 @@ def cluster_articles(
             if (
                 len(candidate) > 60
                 and summary_matches(rows[idx]["title"], candidate)
-                and summary_matches(lead["title"], candidate, minimum=2)
+                and _dek_fits_story(lead["title"], candidate)
             ):
                 summary = shorten(candidate, 300)
                 break

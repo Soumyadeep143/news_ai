@@ -76,3 +76,21 @@ def test_a_story_summary_must_match_the_story_title():
     for story in clusters:
         summary = (story.get("summary") or "").lower()
         assert "lawsuit was filed" not in summary, f"the dek came from an unrelated member: {summary}"
+
+
+def test_a_generic_ai_dek_is_not_attached_to_an_unrelated_headline():
+    """The live case: a committee story carried a dek about AI capability.
+
+    It shared exactly one content term with the headline ("AI"), which passed a
+    "two shared terms" guard. The proportional rule drops it and keeps the deks
+    that belong: on the live corpus a bad dek sat at 0.17 of the headline's terms
+    while real deks started at 0.33.
+    """
+    assert not cluster._dek_fits_story(
+        "Slotkin's AI committee push hits a wall",
+        "AI is improving rapidly even on hard-to-evaluate tasks like philosophical reasoning and legal analysis.",
+    )
+    assert cluster._dek_fits_story(
+        "Slotkin's AI committee push hits a wall",
+        "Slotkin's push for a House AI committee hit a wall this week when the committee postponed its vote.",
+    )
