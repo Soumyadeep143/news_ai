@@ -1,16 +1,17 @@
 """Signal API: clustered AI news, read-only apart from a refresh trigger."""
 
+import httpx
 import ipaddress
 import json
 import logging
 import os
 import time
 from typing import Dict, List, Optional
-from urllib.parse import urlparse
+from urllib.parse import quote, urlparse
 
 from fastapi import FastAPI, HTTPException, Query, Request
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import JSONResponse, Response
+from fastapi.responses import JSONResponse, Response, StreamingResponse
 from pydantic import BaseModel, Field
 
 from . import config, db, eval as eval_module, ingest, memory
@@ -92,7 +93,7 @@ def _story_payload(cluster_row, articles: List, sources: Dict[str, Dict], includ
         "title": cluster_row["title"],
         "summary": cluster_row["summary"],
         "category": cluster_row["category"],
-        "image_url": cluster_row["image_url"],
+        "image_url": _proxied_image_url(cluster_row["image_url"]),
         "image_source": cluster_row["image_source"],
         "article_count": cluster_row["article_count"],
         "source_count": cluster_row["source_count"],
@@ -147,25 +148,62 @@ def _public_image_url(url: str) -> bool:
     return not (address.is_private or address.is_loopback or address.is_reserved or address.is_link_local)
 
 
+def _proxied_image_url(url: Optional[str]) -> Optional[str]:
+    """A same-origin path for a publisher image.
+
+    The page's Content-Security-Policy allows images from its own origin only, so
+    a publisher URL in the markup is blocked before the request leaves the
+    browser. This hands the page a path on our own origin instead; the bytes are
+    still the publisher's, streamed through without being decoded.
+    """
+    if not url or not url.startswith(("http://", "https://")):
+        return url
+    return "/api/image?w=800&url=" + quote(url, safe="")
+
+
 @app.get("/api/image")
 def image(url: str, w: int = 800) -> Response:
-    """Point the browser at the publisher's own image. Nothing is decoded here.
+    """Stream a publisher image through untouched. Nothing is decoded or resized.
 
-    This used to resize and re-encode every image, which cost a decode per
-    request and took the container to its 512 MB limit under a single page load.
-    The route stays as a redirect because a deployed frontend still asks for it;
-    the current frontend loads the publisher URL directly and never calls this.
+    This used to download, decode and re-encode every image, which is what took
+    the 512 MB container to its limit under a single page load. Now the bytes
+    pass through in 64 KB chunks, so the memory cost of a request is a buffer,
+    not a bitmap, and the reader still gets the publisher's original.
     """
     if not url.startswith(("http://", "https://")):
         raise HTTPException(status_code=400, detail="url must be absolute http(s)")
     if not _public_image_url(url):
         raise HTTPException(status_code=400, detail="url must be public http(s)")
-    return Response(
-        status_code=307,
-        headers={
-            "Location": url,
-            "Cache-Control": "public, max-age=86400",
-        },
+
+    client = httpx.Client(timeout=25, follow_redirects=True)
+    try:
+        request = client.build_request(
+            "GET", url, headers={"User-Agent": config.USER_AGENT, "Accept": "image/*"}
+        )
+        upstream = client.send(request, stream=True)
+    except httpx.HTTPError as exc:
+        client.close()
+        raise HTTPException(status_code=404, detail="image unavailable") from exc
+
+    if upstream.status_code >= 400:
+        upstream.close()
+        client.close()
+        raise HTTPException(status_code=404, detail="image unavailable")
+
+    content_type = upstream.headers.get("content-type", "image/jpeg").split(";")[0].strip()
+
+    def chunks():
+        try:
+            for chunk in upstream.iter_bytes(65536):
+                yield chunk
+        finally:
+            upstream.close()
+            client.close()
+
+    return StreamingResponse(
+        chunks(),
+        media_type=content_type,
+        headers={"Cache-Control": "public, max-age=86400, stale-while-revalidate=604800"},
     )
 
 
