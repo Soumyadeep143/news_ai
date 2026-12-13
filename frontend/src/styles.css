@@ -1363,4 +1363,7 @@ table.data td a {
   font-weight: 500;
   letter-spacing: 0;
   color: var(--ink-soft);
+  /* The credit moves whole to the next line or stays at the end of this one. Broken
+     across two lines, "(Connie" / "Loizos/TechCrunch)", it reads as a mistake. */
+  white-space: nowrap;
 }
