@@ -165,3 +165,44 @@ export type SimilarityResult = {
   same_story: boolean;
   shared_terms: { term: string; idf: number }[];
 };
+
+export type RelatedStory = {
+  id: string;
+  title: string;
+  category: string;
+  last_published: string;
+  source_count: number;
+  score: number;
+  shared_terms: string[];
+};
+
+export type RelatedResponse = {
+  story_id: string;
+  considered: number;
+  method: string;
+  related: RelatedStory[];
+};
+
+export type DigestStory = {
+  id: string;
+  title: string;
+  last_published: string;
+  source_count: number;
+  sources: string[];
+};
+
+export type DigestSection = {
+  category: string;
+  stories_in_window: number;
+  stories: DigestStory[];
+};
+
+export type Digest = {
+  period: "daily" | "weekly";
+  window_start: string;
+  generated_at: string;
+  window_rule: string;
+  stories_in_window: number;
+  considered: number;
+  sections: DigestSection[];
+};

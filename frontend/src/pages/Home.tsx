@@ -20,7 +20,20 @@ function pageSize(): number {
 export function Home() {
   const [params, setParams] = useSearchParams();
   const category = params.get("category") ?? "all";
-  const sort = (params.get("sort") === "coverage" ? "coverage" : "latest") as "latest" | "coverage";
+  const rawSort = params.get("sort");
+  const sort = (rawSort === "coverage" || rawSort === "relevance" ? rawSort : "latest") as
+    | "latest"
+    | "coverage"
+    | "relevance";
+  const source = params.get("source") ?? "";
+  const windowDays = params.get("window") ?? "any";
+  // A rolling window, computed at request time, so "last 24 hours" means the last
+  // 24 hours and not "since whenever this page was built".
+  const since = (() => {
+    const days = Number(windowDays);
+    if (!Number.isFinite(days) || days <= 0) return undefined;
+    return new Date(Date.now() - days * 24 * 60 * 60 * 1000).toISOString();
+  })();
 
   const query = params.get("q") ?? "";
   const [debounced, setDebounced] = useState(query);
@@ -47,7 +60,7 @@ export function Home() {
     return () => clearTimeout(timer);
   }, [query]);
 
-  const cacheKey = `${category}|${sort}|${multiOnly ? 2 : 1}|${debounced}`;
+  const cacheKey = `${category}|${sort}|${multiOnly ? 2 : 1}|${debounced}|${source}|${windowDays}`;
 
   const load = useCallback(
     async (offset: number) => {
@@ -64,6 +77,8 @@ export function Home() {
           limit: size.current,
           offset,
           lean: true,
+          source: source || undefined,
+          since,
         });
         if (id !== requestId.current) return;
         setTotal(result.total);
@@ -87,7 +102,7 @@ export function Home() {
         }
       }
     },
-    [category, debounced, sort, multiOnly],
+    [category, debounced, sort, multiOnly, source, since],
   );
 
   // Paint the last copy this browser saw before the network is asked anything, so
@@ -148,6 +163,8 @@ export function Home() {
         limit: size.current,
         offset: 0,
         lean: true,
+        source: source || undefined,
+        since,
       });
       const signature = (list: Story[]) => list.map((story) => `${story.id}:${story.last_published}`).join("|");
       const changed = signature(result.stories) !== signature(storiesRef.current);
@@ -166,7 +183,7 @@ export function Home() {
     } finally {
       setRevalidating(false);
     }
-  }, [category, debounced, sort, multiOnly, cacheKey]);
+  }, [category, debounced, sort, multiOnly, cacheKey, source, since]);
 
   useEffect(() => {
     let timer: number | undefined;
@@ -187,6 +204,21 @@ export function Home() {
     };
   }, [revalidate]);
 
+  const [sourceNames, setSourceNames] = useState<string[]>([]);
+  useEffect(() => {
+    void api
+      .sources()
+      .then((result) =>
+        setSourceNames(
+          result.sources
+            .filter((item) => item.articles > 0)
+            .map((item) => item.name)
+            .sort((a, b) => a.localeCompare(b)),
+        ),
+      )
+      .catch(() => setSourceNames([]));
+  }, []);
+
   useEffect(() => {
     void api.stats().then(setStats).catch(() => setStats(null));
     void api.categories().then((result) => setCategories(result.categories)).catch(() => setCategories([]));
@@ -200,22 +232,41 @@ export function Home() {
     setParams(next, { replace: true });
   };
 
-  const setSort = (value: "latest" | "coverage") => {
+  const setSort = (value: "latest" | "coverage" | "relevance") => {
     const next = new URLSearchParams(params);
     if (value === "latest") next.delete("sort");
     else next.set("sort", value);
     setParams(next, { replace: true });
   };
 
-  const showLead = !debounced && category === "all" && sort === "latest" && !multiOnly && stories.length > 0;
+  const setSource = (value: string) => {
+    const next = new URLSearchParams(params);
+    if (!value) next.delete("source");
+    else next.set("source", value);
+    setParams(next, { replace: true });
+  };
+
+  const setWindow = (value: string) => {
+    const next = new URLSearchParams(params);
+    if (value === "any") next.delete("window");
+    else next.set("window", value);
+    setParams(next, { replace: true });
+  };
+
+  const showLead =
+    !debounced && category === "all" && sort === "latest" && !multiOnly && !source && windowDays === "any" && stories.length > 0;
   const lead = showLead ? stories[0] : null;
   const grid = useMemo(() => (showLead ? stories.slice(1) : stories), [stories, showLead]);
 
+  const filterNotes = [
+    category !== "all" ? `in ${category}` : "",
+    source ? `from ${source}` : "",
+    windowDays !== "any" ? `published in the last ${windowDays === "1" ? "24 hours" : `${windowDays} days`}` : "",
+    multiOnly ? "covered by two or more outlets" : "",
+  ].filter(Boolean);
   const description = debounced
-    ? `${total} ${total === 1 ? "story" : "stories"} matching “${debounced}”`
-    : `${total} ${total === 1 ? "story" : "stories"}${category !== "all" ? ` in ${category}` : ""}${
-        multiOnly ? " covered by two or more outlets" : ""
-      }`;
+    ? `${total} ${total === 1 ? "story" : "stories"} matching “${debounced}”${filterNotes.length ? ` ${filterNotes.join(", ")}` : ""}`
+    : `${total} ${total === 1 ? "story" : "stories"}${filterNotes.length ? ` ${filterNotes.join(", ")}` : ""}`;
 
   return (
     <>
@@ -302,6 +353,12 @@ export function Home() {
               onSort={setSort}
               multiOnly={multiOnly}
               onMultiOnly={setMultiOnly}
+              sources={sourceNames}
+              source={source}
+              onSource={setSource}
+              window={windowDays}
+              onWindow={setWindow}
+              hasQuery={Boolean(debounced)}
             />
             <section id="feed" aria-label="Stories">
               <div className="section__head" style={{ marginTop: "1.1rem" }}>

@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { api, ApiError } from "../api";
-import type { StoryDetail } from "../types";
+import type { RelatedResponse, StoryDetail } from "../types";
 import { Media } from "../components/Media";
 import { SourceChip } from "../components/SourceChip";
 import { ErrorState } from "../components/States";
@@ -12,6 +12,7 @@ export function StoryPage() {
   const [story, setStory] = useState<StoryDetail | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
+  const [related, setRelated] = useState<RelatedResponse | null>(null);
 
   useEffect(() => {
     if (!id) return;
@@ -23,6 +24,11 @@ export function StoryPage() {
       .then(setStory)
       .catch((caught) => setError(caught instanceof ApiError ? caught.message : "the request failed"))
       .finally(() => setLoading(false));
+    setRelated(null);
+    api
+      .related(id, 5)
+      .then(setRelated)
+      .catch(() => setRelated(null));
   }, [id]);
 
   if (loading) {
@@ -206,6 +212,29 @@ export function StoryPage() {
           )}
         </aside>
       </div>
+
+      {related && related.related.length > 0 && (
+        <section className="related" aria-label="Related stories">
+          <h2 className="section__title" style={{ fontSize: "1.05rem" }}>
+            Related stories
+          </h2>
+          <p className="related__note">
+            Ranked by shared headline terms, not by a model: {related.considered} recent stories were
+            compared. The terms each match shares are shown so you can judge it.
+          </p>
+          <ul className="related__list">
+            {related.related.map((item) => (
+              <li key={item.id} className="related__item">
+                <Link to={`/story/${item.id}`}>{item.title}</Link>
+                <span className="related__meta">
+                  {item.category} · {plural(item.source_count, "outlet")} · shares{" "}
+                  {item.shared_terms.join(", ")}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
     </article>
   );
 }

@@ -53,23 +53,33 @@ export const api = {
   stories: (params: {
     category?: string;
     q?: string;
-    sort?: "latest" | "coverage";
+    sort?: "latest" | "coverage" | "relevance";
     min_sources?: number;
     limit?: number;
     offset?: number;
     lean?: boolean;
+    source?: string;
+    since?: string;
+    until?: string;
   }) => {
     const query = new URLSearchParams();
     if (params.category && params.category !== "all") query.set("category", params.category);
     if (params.q) query.set("q", params.q);
     if (params.sort) query.set("sort", params.sort);
     if (params.min_sources) query.set("min_sources", String(params.min_sources));
+    if (params.source) query.set("source", params.source);
+    if (params.since) query.set("since", params.since);
+    if (params.until) query.set("until", params.until);
     if (params.lean) query.set("lean", "true");
     query.set("limit", String(params.limit ?? 24));
     query.set("offset", String(params.offset ?? 0));
     return request<import("./types").StoryList>(`/api/stories?${query.toString()}`);
   },
   story: (id: string) => request<import("./types").StoryDetail>(`/api/stories/${id}`),
+  related: (id: string, limit = 6) =>
+    request<import("./types").RelatedResponse>(`/api/stories/${id}/related?limit=${limit}`),
+  digest: (period: "daily" | "weekly") =>
+    request<import("./types").Digest>(`/api/digest?period=${period}`),
   stats: () => request<import("./types").Stats>("/api/stats"),
   categories: () =>
     request<{ categories: import("./types").CategoryStat[]; total_stories: number }>("/api/categories"),
