@@ -144,9 +144,14 @@ meant to catch, and each was observed failing first:
 
 ### Deployment — BLOCKED
 
-Live frontend: <https://ai-news-soumyadeep.vercel.app>, serving `8912ea4`
-(bundle `index-UoeQDZsg.js`), verified with 27 Playwright tests over twelve
-viewports plus digest and related checks. Live API:
+Live frontend: <https://ai-news-soumyadeep.vercel.app>. The live deployment is
+built from commit `8912ea4`, which changed only `backend/app/main.py`, so the
+frontend assets are the `97d580e` build: bundle `index-UoeQDZsg.js`, sha256
+`b72446f345ec4a04...`. Verified by content markers in the served JavaScript, not
+by comparing hashes with a local build: `"Any outlet"`, `"What moved in AI, in
+one page"` and `"Ranked by shared headline terms"` are all present, and
+`"this browser only"` is absent because the on-device library is in the unpushed
+batch. Plus 27 Playwright tests over twelve viewports against that URL. Live API:
 <https://signal-news-api-7sjp.onrender.com>.
 
 The frontend build was promoted by **alias assignment**

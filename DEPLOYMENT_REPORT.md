@@ -308,5 +308,25 @@ GET /api/stories?limit=1&since=2026-12-14T00:00:00Z      -> total 4
 ```
 
 `since` exists only in that commit, so the live service is serving it. The same rule applies to the
-frontend: a Vercel deployment list entry is not evidence that a URL serves it — check the bundle
-hash on the live page.
+frontend: a Vercel deployment list entry is not evidence that a URL serves it — check what the live
+page actually serves.
+
+### How to check which build a URL serves
+
+Comparing the hash of a local `npm run build` against the hash of the JS served live does **not**
+work. Vite inlines `import.meta.env` at build time, so a local build and the deployment's build of
+the same commit produce different JS hashes for identical source. A mismatch proves nothing. The
+CSS hash is stable across environments, because nothing is inlined into it.
+
+Two methods that do work:
+
+- Build in the deployment's environment (`vercel pull --yes --environment=production`, then
+  `vercel build --prod`) and compare those bytes.
+- **Content markers**: fetch the live bundle and grep for a string that exists only in the commit
+  under test, and for a string that exists only in the version you replaced.
+
+Used here, for `index-UoeQDZsg.js` (sha256 `b72446f345ec4a04...`): `"Any outlet"`,
+`"What moved in AI, in one page"` and `"Ranked by shared headline terms"` are present;
+`"this browser only"` is absent, which is correct because the on-device library was still unpushed.
+A marker cannot catch a string assembled at run time: `"storys"` never appears in the bundle, only
+in the rendered page.
