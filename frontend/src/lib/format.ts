@@ -33,7 +33,16 @@ export function percent(value: number): string {
   return `${(value * 100).toFixed(1)}%`;
 }
 
-export function plural(count: number, one: string, many = `${one}s`): string {
+/**
+ * Plurals that adding an "s" gets wrong. "story" shipped as "storys" on the
+ * digest page for a while, because the default here was `${one}s` and nobody
+ * read the rendered page. Add a word here rather than at the call site.
+ */
+const IRREGULAR_PLURALS: Record<string, string> = {
+  story: "stories",
+};
+
+export function plural(count: number, one: string, many = IRREGULAR_PLURALS[one] ?? `${one}s`): string {
   return `${count} ${count === 1 ? one : many}`;
 }
 
