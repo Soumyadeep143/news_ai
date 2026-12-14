@@ -437,7 +437,12 @@ def related_stories(story_id: str, limit: int = Query(6, ge=1, le=12)) -> Dict:
         if len(shared) < 2:
             continue
         score = len(shared) / max(1, len(terms))
-        if score < 0.2:
+        # 0.15, not 0.2, and measured rather than guessed: over the 60 most recent
+        # stories, 0.2 gave 21 of them at least one related story, 0.15 gives 28, and
+        # dropping the ratio entirely gives 33 at the cost of matches that share two
+        # common words and nothing else. The shared terms are in the payload so a
+        # reader can judge the match rather than trust the score.
+        if score < 0.15:
             continue
         related.append(
             {
@@ -454,7 +459,7 @@ def related_stories(story_id: str, limit: int = Query(6, ge=1, le=12)) -> Dict:
     return {
         "story_id": story_id,
         "considered": len(corpus),
-        "method": "shared headline terms: at least two, and at least a fifth of this headline's terms",
+        "method": "shared headline terms: at least two, and at least 15% of this headline's terms",
         "related": related[:limit],
     }
 
