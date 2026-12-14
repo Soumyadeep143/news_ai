@@ -117,3 +117,39 @@ New tests this evening, each written to fail on the code it was meant to catch:
   upgraded to https on the way in.
 - `tests/test_durable_corpus.py` - a rebuild prunes clusters it no longer produces, asserted against a
   recording stub because a real write with a small cluster list would delete the corpus.
+
+## State after 14 December 2026, 08:30 IST
+
+Backend: `./.venv/bin/python -m pytest tests -q` -> **65 passed, 5 skipped**. The five skips are the
+durable-corpus tests, which need `NEWS_PG_URL`.
+
+Frontend, run against a **locally built production artifact** rather than a dev server:
+`npm run build`, then `API_ORIGIN=http://127.0.0.1:8000 node serve-build.mjs dist <port>`, then
+`BASE_URL=http://127.0.0.1:<port> npx playwright test`.
+
+```
+tests/console.spec.ts        12 passed (35.6s)
+tests/responsive.spec.ts     15 passed (26.2s)
+tests/targets.spec.ts         6 passed
+tests/accessibility.spec.ts   6 passed (25.1s)
+tests/digest.spec.ts          2 passed
+```
+
+41 tests, no failures. Two notes on the harness itself, both learned the hard way:
+
+- The built bundle maps hostname `localhost` to the dev backend, so a served artifact tested on
+  `localhost` silently talks to nothing. Tests run on `127.0.0.1`.
+- `serve-build.mjs` hardcoded `https` on port 443 in its `/api` proxy, so a local API was
+  unreachable and the failure looked like a broken page. It now follows the API origin's protocol
+  and port.
+
+New tests, each observed failing before it passed:
+
+- `tests/digest.spec.ts` reads the rendered page and fails on "storys". Against the deployed build
+  it fails with `Expected pattern: not /storys/i`; against a build with the fix it passes. The
+  second test finds a story the API has related matches for, opens it, and checks that the shared
+  evidence and the corpus count are shown.
+- The 320x568 overflow test failed with `Received: 80` before the fix: the phone-first `.grid` used
+  `grid-template-columns: 1fr`, whose automatic minimum is min-content, so a publisher image with a
+  wide intrinsic size forced a 384px track inside a 320px viewport. It now uses `minmax(0, 1fr)`
+  with `min-width: 0` on the card.

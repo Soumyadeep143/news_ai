@@ -34,3 +34,27 @@ state with a retry action rather than an empty page. Request validation is Pydan
   "first report" and "latest published".
 - Ingestion is terms-aware per feed: an article that would exceed its source's declared terms fails at ingest
   rather than reaching any endpoint.
+
+## `/api/stories/{id}/related` — measure, 14 December 2026
+
+A match needs a shared **name** or a shared two-word **phrase**, weighted by rarity across the
+analysed corpus, and every match carries the evidence with its corpus count. This replaced a
+word-count measure that matched "Broadcom thinks AI labs can't afford to run GPUs" to "TSMC's
+November sales jump as AI chip demand stays strong" on the strength of "ai" and "chip".
+
+```
+GET /api/stories/{id}/related?limit=5
+{
+  "story_id": "...",
+  "considered": 240,
+  "method": "a shared name or a shared two-word phrase, weighted by how rare each is in the corpus, and at least 0.3 of the headline's weight",
+  "related": [
+    {"id": "...", "score": 0.687, "shared_names": ["huang", "jensen"],
+     "shared_phrases": ["jensen huang"], "shared_terms": ["huang", "jensen"],
+     "reason": "shares the name \"jensen\" (6 of 240 headlines) and the name \"huang\" (12 of 240 headlines) and the phrase \"jensen huang\" (6 of 240 headlines)"}
+  ]
+}
+```
+
+Measured on the live 240-story corpus: 24 stories get at least one match (10%). The bar is 0.30.
+A story with no match returns `"related": []`, and the story page renders no section at all.
