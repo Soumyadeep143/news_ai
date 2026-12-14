@@ -262,3 +262,51 @@ pulled environment and the whole `.vercel/output` build artifact into a local co
 Nothing was pushed, and the commit was rewritten before it was: `.vercel/` is now in
 `.gitignore`, the scanner fails if any env file is tracked, and the repository has 0
 tracked env files.
+
+## 14 December 2026 — promoting a build without spending a deployment
+
+Two mechanisms, learned by experiment rather than from documentation:
+
+- **Rollback only pulls an old deployment back.** `POST /v1/projects/<project>/rollback/<deployment>`
+  refuses a deployment that has never served production:
+  `422 {"message": "The provided deploymentId ... has never served production traffic - it is not a valid rollback target."}`
+- **Alias assignment promotes a new one, and it is free.** After a rollback pinned the production
+  domain to an older build, a new deployment reached `READY` without taking the domain
+  (`aliasAssigned: false`). `POST /v2/deployments/<deployment>/aliases {"alias": "<production domain>"}`
+  returned 200 with `oldDeploymentId` set to the pinned deployment, and the live bundle changed on
+  the next request. No build, no deployment record.
+
+Verified after promotion on <https://ai-news-soumyadeep.vercel.app>: 27 Playwright tests over twelve
+viewports, plus `/digest` (five sections, 14 story links) and the related block (five items with the
+terms each shares).
+
+## 14 December 2026 — the account cap, as arithmetic
+
+`api-deployments-free-per-day` is account-wide, not per project. Paging
+`GET /v6/deployments?teamId=<team>&since=<24h ago>` returned 150 distinct records in the trailing
+24 hours (100 + 50, no third page), against a limit of 100. The refusal carries
+`limit: {total: 100, remaining: 0, reset: <now + 24h>}` — `reset` moves with every refusal, so it is
+not an aging boundary and must not be used as a schedule. The useful number is the hourly
+distribution: 81 of the 150 records were created in 12:00 and 13:00 UTC on 13 December, so they
+leave a rolling window at 17:30 and 18:30 IST on 14 December.
+
+A deployment attempt while the cap is spent costs nothing and lands nothing:
+
+```
+POST /v13/deployments -> 402 payment_required
+{"code": "api-deployments-free-per-day", "message": "Resource is limited - try again in 1 day (more than 100 ...)"}
+```
+
+## A deploy record is not a health check
+
+A Render deploy object can report `live` for a commit the service is not running. The live API was
+therefore probed for something only the newest backend commit has:
+
+```
+GET /api/stories?limit=1                                 -> total 240
+GET /api/stories?limit=1&since=2026-12-14T00:00:00Z      -> total 4
+```
+
+`since` exists only in that commit, so the live service is serving it. The same rule applies to the
+frontend: a Vercel deployment list entry is not evidence that a URL serves it — check the bundle
+hash on the live page.
