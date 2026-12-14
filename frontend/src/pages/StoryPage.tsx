@@ -246,16 +246,15 @@ export function StoryPage() {
             Related stories
           </h2>
           <p className="related__note">
-            Ranked by shared headline terms, not by a model: {related.considered} recent stories were
-            compared. The terms each match shares are shown so you can judge it.
+            Not a model: a match needs a shared name or a two-word phrase, weighted by how rare it is
+            across the {related.considered} recent stories compared. Each one says what it matched on.
           </p>
           <ul className="related__list">
             {related.related.map((item) => (
               <li key={item.id} className="related__item">
                 <Link to={`/story/${item.id}`}>{item.title}</Link>
                 <span className="related__meta">
-                  {item.category} · {plural(item.source_count, "outlet")} · shares{" "}
-                  {item.shared_terms.join(", ")}
+                  {item.category} · {plural(item.source_count, "outlet")} · {item.reason}
                 </span>
               </li>
             ))}

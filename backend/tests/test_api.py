@@ -189,8 +189,9 @@ def test_related_stories_share_headline_terms_and_report_their_method(clean_db, 
     assert body["considered"] >= 2
     assert body["related"], "two Nvidia headlines should find each other"
     match = body["related"][0]
-    assert "nvidia" in match["shared_terms"]
+    assert "nvidia" in match["shared_names"], match
     assert 0 < match["score"] <= 1
+    assert "nvidia" in match["reason"] and "headlines" in match["reason"]
     assert api_client.get("/api/stories/st-missing/related").status_code == 404
 
 

@@ -14,7 +14,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse, Response
 from pydantic import BaseModel, Field
 
-from . import config, db, eval as eval_module, ingest, memory, pg, snapshot
+from . import config, db, eval as eval_module, ingest, memory, pg, related, snapshot
 from .feeds import CATEGORIES, SOURCES
 from .relevance import AI_NATIVE_SOURCES, PATTERNS
 from .text import parse_iso_safe, summary_matches, tokenize
@@ -419,48 +419,25 @@ def _corpus_for_analysis(limit: int = 400) -> List[Dict]:
 
 @app.get("/api/stories/{story_id}/related")
 def related_stories(story_id: str, limit: int = Query(6, ge=1, le=12)) -> Dict:
-    """Stories that share headline terms with this one.
+    """Stories that share a name or a phrase with this one, weighted by rarity.
 
-    Lexical, not semantic: it reports which terms matched and how many stories it
-    looked at, so nobody mistakes this for a recommendation model.
+    Lexical, not semantic: it reports which name or phrase matched and how many
+    headlines share it, so nobody mistakes this for a recommendation model. A
+    match needs a shared name or a two-word phrase, which is what keeps "ai" plus
+    "chip" from making two unrelated stories look related.
     """
     corpus = _corpus_for_analysis(400)
-    target = next((story for story in corpus if story["id"] == story_id), None)
-    if target is None:
+    if not any(story.get("id") == story_id for story in corpus):
         raise HTTPException(status_code=404, detail="story not found")
-    terms = set(tokenize(target.get("title") or ""))
-    related = []
-    for story in corpus:
-        if story["id"] == story_id:
-            continue
-        shared = terms & set(tokenize(story.get("title") or ""))
-        if len(shared) < 2:
-            continue
-        score = len(shared) / max(1, len(terms))
-        # 0.15, not 0.2, and measured rather than guessed: over the 60 most recent
-        # stories, 0.2 gave 21 of them at least one related story, 0.15 gives 28, and
-        # dropping the ratio entirely gives 33 at the cost of matches that share two
-        # common words and nothing else. The shared terms are in the payload so a
-        # reader can judge the match rather than trust the score.
-        if score < 0.15:
-            continue
-        related.append(
-            {
-                "id": story["id"],
-                "title": story.get("title"),
-                "category": story.get("category"),
-                "last_published": story.get("last_published"),
-                "source_count": story.get("source_count"),
-                "score": round(score, 3),
-                "shared_terms": sorted(shared),
-            }
-        )
-    related.sort(key=lambda item: (item["score"], item["last_published"] or ""), reverse=True)
+    index = related.RelatedIndex(corpus)
     return {
         "story_id": story_id,
         "considered": len(corpus),
-        "method": "shared headline terms: at least two, and at least 15% of this headline's terms",
-        "related": related[:limit],
+        "method": (
+            "a shared name or a shared two-word phrase, weighted by how rare each is in the "
+            f"corpus, and at least {related.MIN_SCORE} of the headline's weight"
+        ),
+        "related": index.matches(story_id, limit=limit),
     }
 
 

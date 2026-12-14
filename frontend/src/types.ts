@@ -174,6 +174,9 @@ export type RelatedStory = {
   source_count: number;
   score: number;
   shared_terms: string[];
+  shared_names: string[];
+  shared_phrases: string[];
+  reason: string;
 };
 
 export type RelatedResponse = {

@@ -31,10 +31,13 @@ const types = {
 
 function proxy(req, res, url) {
   const target = new URL(apiOrigin);
-  const upstream = https.request(
+  // The transport follows the API's own origin. It used to be hardcoded to https on
+  // 443, which meant a local API was silently unreachable and the proxy looked fine.
+  const secure = target.protocol !== "http:";
+  const upstream = (secure ? https : http).request(
     {
       hostname: target.hostname,
-      port: 443,
+      port: target.port || (secure ? 443 : 80),
       path: url,
       method: req.method,
       headers: { ...req.headers, host: target.hostname },

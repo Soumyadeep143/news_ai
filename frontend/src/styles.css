@@ -461,12 +461,16 @@ textarea {
 .grid {
   display: grid;
   gap: clamp(1.1rem, 2.4vw, 1.9rem);
-  grid-template-columns: 1fr;
+  /* minmax(0, 1fr), not 1fr: a grid track's automatic minimum is min-content, so a
+     publisher image with a wide intrinsic size pushed a 320px phone layout to 384px.
+     The wider breakpoints already used minmax(0, 1fr); the phone-first base did not. */
+  grid-template-columns: minmax(0, 1fr);
 }
 
 .card {
   display: flex;
   flex-direction: column;
+  min-width: 0;
   gap: 0.65rem;
   padding-bottom: 1.1rem;
   border-bottom: 1px solid var(--rule-soft);
