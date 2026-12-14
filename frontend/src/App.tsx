@@ -6,6 +6,7 @@ import { Home } from "./pages/Home";
 import { StoryPage } from "./pages/StoryPage";
 import { MethodPage } from "./pages/MethodPage";
 import { DigestPage } from "./pages/DigestPage";
+import { SavedPage } from "./pages/SavedPage";
 import { api } from "./api";
 import type { CategoryStat } from "./types";
 
@@ -90,6 +91,7 @@ export default function App() {
           <Route path="/story/:id" element={<StoryPage />} />
           <Route path="/method" element={<MethodPage />} />
           <Route path="/digest" element={<DigestPage />} />
+          <Route path="/saved" element={<SavedPage />} />
           <Route path="*" element={<NotFound />} />
         </Routes>
       </main>

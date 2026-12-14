@@ -1,4 +1,5 @@
 import { Link } from "react-router-dom";
+import { SaveButton } from "./SaveButton";
 import type { Story } from "../types";
 import { plural, timeAgo, splitAttribution } from "../lib/format";
 import { Media } from "./Media";
@@ -39,6 +40,7 @@ export function StoryCard({ story, eager }: { story: Story; eager?: boolean }) {
       {story.summary && <p className="card__dek">{story.summary}</p>}
       <div className="meta">
         <span title={`Published ${story.last_published}`}>Published {timeAgo(story.last_published)}</span>
+        <SaveButton compact story={story} />
         <span className="dot" aria-hidden="true" />
         <span>{plural(story.article_count, "article")}</span>
       </div>

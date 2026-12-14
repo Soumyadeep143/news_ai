@@ -6,6 +6,8 @@ import { Media } from "../components/Media";
 import { SourceChip } from "../components/SourceChip";
 import { ErrorState } from "../components/States";
 import { percent, plural, timeAgo } from "../lib/format";
+import { SaveButton } from "../components/SaveButton";
+import { isFollowing, recordRead, toggleFollow } from "../lib/library";
 
 export function StoryPage() {
   const { id } = useParams<{ id: string }>();
@@ -13,6 +15,7 @@ export function StoryPage() {
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [related, setRelated] = useState<RelatedResponse | null>(null);
+  const [following, setFollowing] = useState(false);
 
   useEffect(() => {
     if (!id) return;
@@ -21,7 +24,13 @@ export function StoryPage() {
     window.scrollTo({ top: 0 });
     api
       .story(id)
-      .then(setStory)
+      .then((payload) => {
+        setStory(payload);
+        // Reading history is the reader's own, kept in this browser: no request,
+        // no profile on the server.
+        recordRead({ id: payload.id, title: payload.title, category: payload.category });
+        setFollowing(isFollowing(payload.category));
+      })
       .catch((caught) => setError(caught instanceof ApiError ? caught.message : "the request failed"))
       .finally(() => setLoading(false));
     setRelated(null);
@@ -62,6 +71,14 @@ export function StoryPage() {
       <div className="article__head">
         <span className="kicker">
           <Link to={`/?category=${encodeURIComponent(story.category)}`}>{story.category}</Link>
+          <button
+            type="button"
+            className="follow-button"
+            aria-pressed={following}
+            onClick={() => setFollowing(toggleFollow(story.category) .includes(story.category))}
+          >
+            {following ? "Following" : "Follow topic"}
+          </button>
           <span className="dot" aria-hidden="true" />
           {plural(story.source_count, "outlet")}
           <span className="dot" aria-hidden="true" />
@@ -76,6 +93,16 @@ export function StoryPage() {
           <span className="dot" aria-hidden="true" />
           <span>
             Latest published <strong>{timeAgo(story.last_published)}</strong>
+          </span>
+        </div>
+        <div className="article__actions">
+          <SaveButton story={story} />
+          <span className="related__note">
+            {plural(story.sources.length, "publisher")} covering this story
+            {story.articles.length > story.sources.length
+              ? ` across ${plural(story.articles.length, "article")}`
+              : ""}
+            . Coverage is not evidence: outlets repeat each other.
           </span>
         </div>
         <div className="source-row">

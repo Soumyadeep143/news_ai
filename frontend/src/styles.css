@@ -1483,3 +1483,52 @@ table.data td a {
 .digest__list a:hover {
   color: var(--accent-ink);
 }
+
+
+/* Saving and following, both kept in this browser. */
+.save-button,
+.follow-button {
+  font: inherit;
+  font-size: 0.78rem;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--ink-soft);
+  background: transparent;
+  border: 1px solid var(--rule);
+  border-radius: 999px;
+  padding: 0.28rem 0.65rem;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+}
+
+.save-button[aria-pressed="true"],
+.follow-button[aria-pressed="true"] {
+  color: var(--accent-ink);
+  border-color: var(--accent-ink);
+}
+
+.save-button:hover,
+.follow-button:hover {
+  color: var(--accent-ink);
+}
+
+.save-button--compact {
+  font-size: 0.72rem;
+  padding: 0.2rem 0.5rem;
+}
+
+.follow-button {
+  margin-left: 0.6rem;
+  text-transform: none;
+  letter-spacing: 0.02em;
+}
+
+.article__actions {
+  display: flex;
+  align-items: center;
+  gap: 0.9rem;
+  flex-wrap: wrap;
+  margin: 0.9rem 0 0.2rem;
+}

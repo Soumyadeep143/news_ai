@@ -7,3 +7,9 @@ data/
 .env
 .pytest_cache/
 .DS_Store
+
+# Vercel CLI state: project link, pulled environment (contains a short-lived
+# VERCEL_OIDC_TOKEN) and the local build output. None of it belongs in the repo.
+.vercel/
+test-results/
+playwright-report/

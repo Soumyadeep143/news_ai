@@ -1,0 +1,19 @@
+# Nothing from the environment or the test harness belongs in a deployment artifact.
+.env
+.env.*
+!.env.example
+**/.env
+**/.env.*
+**/.vercel
+__pycache__/
+**/__pycache__/
+.pytest_cache/
+**/.pytest_cache/
+node_modules/
+**/node_modules/
+test-results/
+**/test-results/
+playwright-report/
+**/playwright-report/
+backend/
+*.log

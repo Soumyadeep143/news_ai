@@ -166,3 +166,99 @@ and that budget is **account-wide, not per project**: the limits page lists "Dep
 of them exhausts one shared budget. When it is gone the API answers payment_required with "more than 100, code:
 api-deployments-free-per-day", and no retry helps. The fix is fewer deployments, not faster retries: batch a
 night's work into one push.
+
+## What the build artifact contains, and how to check it without deploying
+
+`vercel build --prod` runs the production build locally against the pulled production
+environment and never touches the account. It is the cheapest honest verification this
+project has, and it is what the browser suite now runs against.
+
+**This project is static-only.** The artifact has no `functions/` directory and
+`builds.json` carries no `filePathMap`, so the packaging problem where a serverless
+function reaches every repository file cannot apply here. Measured on 14 December 2026
+with `python3 scripts/check_deployment_artifact.py`:
+
+```
+functions in the artifact: 0
+files in the static output: 6
+files mapped into functions: 0
+env-shaped files: 0
+cache-shaped files: 0
+credential-shaped values: 0
+PASS
+```
+
+The check reads the artifact rather than trusting a filename convention: it looks for
+Google, OpenAI, GitHub, JWT, private-key, Supabase service-role and Postgres-URI shapes
+in every shipped file, ignoring placeholder lines and `process.env` references. It runs
+in CI-able form and exits non-zero on a hit.
+
+Tracked environment files in the repository: none (`git ls-files | grep -iE '\.env'`
+returns nothing). `vercel link` writes a root `.env.local` containing a
+`VERCEL_OIDC_TOKEN`; it is gitignored, and it was deleted before the final build and
+confirmed absent from the artifact.
+
+### Two traps worth passing on
+
+- **Root directory.** This project's root directory is `frontend`. Linking and building
+  inside `frontend/` makes `vercel deploy --prebuilt` fail with
+  `The provided path ~/projects/news_ai/frontend/frontend does not exist`. Link and
+  build from the repository root; `vercel build` then runs the frontend build through
+  the project's root-directory setting and writes `.vercel/output` at the root.
+- **Prebuilt deploys are not free.** `vercel deploy --prebuilt --prod` uploaded the
+  whole artifact and was then refused with `api-deployments-free-per-day`. The budget
+  counts deployment records account-wide, not builds, so prebuilding saves Vercel build
+  minutes and nothing else.
+
+## The artifact check, and the two ways it was tested
+
+`python3 scripts/check_deployment_artifact.py` reads the local production build and
+reports what it would ship. Measured on 14 December 2026:
+
+```
+files in the artifact: 6
+functions in the artifact: 0
+files mapped into functions: 0
+env-shaped files: 0
+cache-shaped files: 0
+tracked env files in the repository: 0
+build-time-public variables: 0
+credential-shaped values: 0
+PASS
+```
+
+It scans by value, not by filename: Google, OpenAI, Anthropic, GitHub, AWS, Slack, JWT,
+private-key, Supabase service-role, Postgres-URI and Vercel OIDC shapes, in every shipped
+file including the JavaScript bundle the browser downloads. On Vite every `VITE_`
+variable is compiled into that bundle, so a filename scan would never see it; the check
+also enumerates build-time-public variables and scans their values.
+
+**The control was proved to fail before it was trusted to pass.**
+`--self-test` plants one realistic key per pattern in a copy of the artifact:
+
+```
+self-test: planted 11 realistic keys in a copy of the artifact
+files in the artifact: 7
+credential-shaped values found: ... (each reported by pattern name)
+self-test: 11 of 11 planted patterns detected
+self-test PASS: every planted key was reported and the scan exited 1
+```
+
+Two false negatives were found and fixed while doing this, both of which had produced a
+PASS on an artifact containing a key:
+
+- The placeholder filter looked 20 characters either side of the match, so a real
+  `postgres://user:secret@db.example.co` was skipped because the host name inside the
+  matched value contained the word "example". The filter now only excuses a marker on
+  the assignment side of the value.
+- The OpenAI pattern did not allow hyphens, so `sk-proj-` keys never matched. It does
+  now, and the Anthropic pattern is separate.
+
+### The token that nearly shipped
+
+`vercel link` writes a root `.env.local` containing a `VERCEL_OIDC_TOKEN`, and
+`vercel pull` writes `.vercel/.env.production.local`. A `git add -A` swept both the
+pulled environment and the whole `.vercel/output` build artifact into a local commit.
+Nothing was pushed, and the commit was rewritten before it was: `.vercel/` is now in
+`.gitignore`, the scanner fails if any env file is tracked, and the repository has 0
+tracked env files.

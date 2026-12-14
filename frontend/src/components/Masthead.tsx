@@ -90,6 +90,9 @@ export function Masthead({ categories, query, onQuery, onRefresh, refreshing, la
           <NavLink to="/digest" className="nav__link">
             Digest
           </NavLink>
+          <NavLink to="/saved" className="nav__link">
+            Saved
+          </NavLink>
           <NavLink to="/method" className="nav__link">
             Method
           </NavLink>
