@@ -194,3 +194,48 @@ def test_the_lead_path_still_drops_boilerplate_and_a_footer_tail():
     summary = clusters[0]["summary"]
     assert "appeared first on" not in summary.lower(), f"footer survived on the lead path: {summary!r}"
     assert summary.startswith("Some top House Democrats"), summary
+
+
+def test_a_description_carrying_another_items_headline_is_not_a_dek():
+    """Live case, 14 December: a Broadcom headline sat over a Chinese-models dek.
+
+    The description held the next item's byline and title ("Will DePue /
+    Unemployment Labs : Analysis: ...") plus a report viewer's toolbar. It cleaned up
+    into a plausible paragraph and, because the lead path skipped the cross-title
+    test, it went to the front page under the wrong headline.
+    """
+    rows = [
+        _article(
+            "a-lead", "https://example.com/broadcom",
+            "Broadcom thinks AI labs can't afford to run GPUs, because custom chips are more efficient",
+            "Will DePue / Unemployment Labs : Analysis: Tencent and Alibaba models carry fingerprints of "
+            "Blackwell GPUs, bringing the total to six Chinese AI labs; Alibaba logs point to Ulanqab and "
+            "Shanghai - Print / save PDF Cite this report Download evidence.zip Read the November report - "
+            "Executive Summary",
+            "2026-12-14T00:10:00+00:00", "somefeed",
+        )
+    ]
+    clusters = cluster.cluster_articles(rows, threshold=0.0)
+    assert clusters[0]["summary"] == "", f"another item's text became the dek: {clusters[0]['summary']!r}"
+
+
+def test_a_page_of_description_is_not_a_dek():
+    rows = [
+        _article(
+            "a-lead", "https://example.com/long",
+            "Broadcom thinks AI labs can't afford to run GPUs",
+            "Broadcom said this week that the economics of running accelerators do not work for most labs. " * 6,
+            "2026-12-14T00:10:00+00:00", "somefeed",
+        )
+    ]
+    clusters = cluster.cluster_articles(rows, threshold=0.0)
+    assert clusters[0]["summary"] == "", "a 700-character description was used as a dek"
+
+
+def test_the_report_toolbar_is_stripped_from_a_summary():
+    raw = (
+        "Tencent and Alibaba models carry fingerprints of Blackwell GPUs. "
+        "Print / save PDF Cite this report Download evidence.zip Read the November report - Executive Summary"
+    )
+    cleaned = clean_summary(raw)
+    assert cleaned == "Tencent and Alibaba models carry fingerprints of Blackwell GPUs", cleaned

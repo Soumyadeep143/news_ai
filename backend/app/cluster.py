@@ -24,6 +24,7 @@ from typing import Dict, List, Optional, Sequence
 from . import config
 from .text import (
     clean_summary,
+    looks_like_two_items,
     tokenize,
     build_tfidf,
     summary_matches,
@@ -202,7 +203,8 @@ def cluster_articles(
             # the untruncated feed text while the page showed the first 300
             # characters, so a footer past the cut could carry the word that made
             # a wrong dek look like it fitted the headline.
-            candidate = shorten(clean_summary(rows[idx]["summary"] or ""), 300)
+            cleaned = clean_summary(rows[idx]["summary"] or "")
+            candidate = shorten(cleaned, 300)
             # Two guards, not one. The member's summary must agree with the
             # member's own title, and it must agree with the STORY's title - a
             # member can be self-consistent and still be a different story, which
@@ -216,6 +218,18 @@ def cluster_articles(
             # risk that boilerplate alone will not catch is accepted: 22 bare
             # headlines is the worse outcome. Boilerplate cleaning and the length
             # floor still apply on this path.
+            # Three conditions hold on every path. A dek is a sentence or two, so a
+            # description long enough to be a page is not a dek. And a description
+            # that carries another item's headline inside it ("Will DePue /
+            # Unemployment Labs : Analysis: ...") is not a summary of the story it
+            # sits in, however well it cleans up: on the live page it put a story
+            # about Chinese model fingerprints under a headline about Broadcom and
+            # custom chips.
+            usable = (
+                60 < len(candidate)
+                and len(cleaned) <= 400
+                and not looks_like_two_items(cleaned)
+            )
             if idx == lead_idx:
                 # The lead's headline is the story's headline, so its own blurb is
                 # that headline's dek by construction: neither overlap test can tell
@@ -223,10 +237,10 @@ def cluster_articles(
                 # "select panel" against the headline's "committee" dropped a
                 # perfectly good blurb and left a bare headline). Boilerplate
                 # cleaning and the length floor are the guards on this path.
-                keep = len(candidate) > 60
+                keep = usable
             else:
                 keep = (
-                    len(candidate) > 60
+                    usable
                     and summary_matches(rows[idx]["title"], candidate)
                     and _dek_fits_story(lead["title"], candidate)
                 )

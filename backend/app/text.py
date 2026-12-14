@@ -63,7 +63,32 @@ BOILERPLATE_TAILS = (
     re.compile(r"\s*Continue reading.*$", re.IGNORECASE | re.DOTALL),
     re.compile(r"\s*Read more\s*[:\u2192>\-].*$", re.IGNORECASE | re.DOTALL),
     re.compile(r"\s*\[\s*(?:…|\.\.\.)\s*\]\s*$", re.IGNORECASE | re.DOTALL),
+    # A report viewer's toolbar arrives inside the description of the report it
+    # wraps: "Print / save PDF Cite this report Download evidence.zip Read the
+    # November report - Executive Summary". Everything from the first control on is
+    # the viewer's chrome, not the publisher's sentence.
+    re.compile(
+        r"\s*(?:Print\s*/\s*save PDF|Cite this report|Download evidence\.zip"
+        r"|Read the [^.]{0,60}?report|Executive Summary)\b.*$",
+        re.IGNORECASE | re.DOTALL,
+    ),
 )
+
+
+SECOND_ITEM_RE = re.compile(r"^[^:]{2,80}\s:\s")
+LEAD_BYLINE_RE = re.compile(r"^[A-Z][\w.'-]+(?:\s+[A-Z][\w.'-]+){0,3}\s*/\s*[^/]{2,40}\s*:")
+
+
+def looks_like_two_items(text: str) -> bool:
+    """Does this description carry another item's headline inside it?
+
+    A feed description can hold the next item's byline and title: "Will DePue /
+    Unemployment Labs : Analysis: Tencent and Alibaba models ...". That is not a
+    summary of the story it sits in, and shown as a dek it makes a right headline
+    read as a broken page. A " : " in the opening words is the shape of it.
+    """
+    head = (text or "")[:80]
+    return bool(SECOND_ITEM_RE.match(head) or LEAD_BYLINE_RE.match(head))
 
 
 def clean_summary(raw: str) -> str:
