@@ -106,7 +106,7 @@ export function Masthead({ categories, query, onQuery, onRefresh, refreshing, la
               type="search"
               value={query}
               onChange={(event) => onQuery(event.target.value)}
-              placeholder="Search stories"
+              placeholder="Search"
               aria-label="Search stories"
             />
           </form>
@@ -132,7 +132,7 @@ export function Masthead({ categories, query, onQuery, onRefresh, refreshing, la
               type="search"
               value={query}
               onChange={(event) => onQuery(event.target.value)}
-              placeholder="Search stories"
+              placeholder="Search"
               aria-label="Search stories"
             />
           </form>
