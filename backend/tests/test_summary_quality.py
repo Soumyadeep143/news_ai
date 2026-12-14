@@ -224,12 +224,12 @@ def test_a_page_of_description_is_not_a_dek():
         _article(
             "a-lead", "https://example.com/long",
             "Broadcom thinks AI labs can't afford to run GPUs",
-            "Broadcom said this week that the economics of running accelerators do not work for most labs. " * 6,
+            "Broadcom said this week that the economics of running accelerators do not work for most labs. " * 14,
             "2026-12-14T00:10:00+00:00", "somefeed",
         )
     ]
     clusters = cluster.cluster_articles(rows, threshold=0.0)
-    assert clusters[0]["summary"] == "", "a 700-character description was used as a dek"
+    assert clusters[0]["summary"] == "", "a 1,300-character description was used as a dek"
 
 
 def test_the_report_toolbar_is_stripped_from_a_summary():
@@ -239,3 +239,25 @@ def test_the_report_toolbar_is_stripped_from_a_summary():
     )
     cleaned = clean_summary(raw)
     assert cleaned == "Tencent and Alibaba models carry fingerprints of Blackwell GPUs", cleaned
+
+
+def test_a_long_but_real_summary_is_still_a_dek():
+    """The ceiling is 700 because these are real deks, not dumps.
+
+    Measured on the live corpus: descriptions between 400 and 600 characters run to
+    three or four sentences from publishers that write long, and shorten() trims them
+    at a sentence boundary, so they read cleanly.
+    """
+    rows = [
+        _article(
+            "a-lead", "https://example.com/broadcom2",
+            "Broadcom thinks AI labs can't afford to run GPUs",
+            "Broadcom said this week that the economics of running accelerators do not work for most labs. "
+            "The company argues custom silicon is cheaper per token at the scale its customers need. "
+            "Analysts pushed back, noting that the comparison assumes full utilisation. "
+            "The argument lands as hyperscalers sign another round of multi-year contracts.",
+            "2026-12-14T00:10:00+00:00", "somefeed",
+        )
+    ]
+    clusters = cluster.cluster_articles(rows, threshold=0.0)
+    assert clusters[0]["summary"].startswith("Broadcom said this week"), clusters[0]["summary"]

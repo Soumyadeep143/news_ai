@@ -225,9 +225,14 @@ def cluster_articles(
             # sits in, however well it cleans up: on the live page it put a story
             # about Chinese model fingerprints under a headline about Broadcom and
             # custom chips.
+            # The ceiling is 700, not 400. Measured: the descriptions between 400
+            # and 600 characters are three or four sentences from publishers that
+            # write long, and shorten() already trims to a sentence boundary, so they
+            # read as a clean dek. Dropping them cost 22 deks without protecting
+            # anything. What does protect the page is the second-title check.
             usable = (
                 60 < len(candidate)
-                and len(cleaned) <= 400
+                and len(cleaned) <= 700
                 and not looks_like_two_items(cleaned)
             )
             if idx == lead_idx:
