@@ -256,6 +256,7 @@ def stories(
         "query": query or "",
         "category": category or "all",
         "sort": sort,
+        "filters": {"source": source or "", "since": since or "", "until": until or ""},
         "stories": rows,
     }
 

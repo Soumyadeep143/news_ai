@@ -29,11 +29,15 @@ export function Home() {
   const windowDays = params.get("window") ?? "any";
   // A rolling window, computed at request time, so "last 24 hours" means the last
   // 24 hours and not "since whenever this page was built".
-  const since = (() => {
+  // Memoised on the window alone. Computed inline, this string is a new value on
+  // every render, which makes `load` a new callback on every render, which re-runs
+  // the fetch effect forever: the page sat in its skeleton with the request
+  // succeeding in the background.
+  const since = useMemo(() => {
     const days = Number(windowDays);
     if (!Number.isFinite(days) || days <= 0) return undefined;
     return new Date(Date.now() - days * 24 * 60 * 60 * 1000).toISOString();
-  })();
+  }, [windowDays]);
 
   const query = params.get("q") ?? "";
   const [debounced, setDebounced] = useState(query);
