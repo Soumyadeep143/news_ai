@@ -4,6 +4,8 @@ import json
 import logging
 import os
 import time
+from collections import defaultdict
+from datetime import datetime, timedelta, timezone
 from typing import Dict, List, Optional
 from urllib.parse import urlparse
 
@@ -15,7 +17,7 @@ from pydantic import BaseModel, Field
 from . import config, db, eval as eval_module, ingest, memory, pg, snapshot
 from .feeds import CATEGORIES, SOURCES
 from .relevance import AI_NATIVE_SOURCES, PATTERNS
-from .text import parse_iso_safe, summary_matches
+from .text import parse_iso_safe, summary_matches, tokenize
 
 logging.basicConfig(level=logging.INFO)
 log = logging.getLogger("signal")
@@ -275,10 +277,13 @@ def categories() -> Dict:
 def stories(
     category: Optional[str] = None,
     q: Optional[str] = None,
-    sort: str = Query("latest", pattern="^(latest|coverage)$"),
+    sort: str = Query("latest", pattern="^(latest|coverage|relevance)$"),
     min_sources: int = 1,
     limit: int = Query(24, ge=1, le=60),
     offset: int = Query(0, ge=0),
+    source: Optional[str] = None,
+    since: Optional[str] = None,
+    until: Optional[str] = None,
     lean: bool = False,
 ) -> Dict:
     # The durable corpus first, and loudly. A container with an empty disk has
@@ -287,7 +292,8 @@ def stories(
     if pg.available():
         try:
             payload = pg.stories(
-                category=category, query=q, sort=sort, min_sources=min_sources, limit=limit, offset=offset
+                category=category, query=q, sort=sort, min_sources=min_sources, limit=limit, offset=offset,
+                source=source, since=since, until=until,
             )
             payload["source"] = "durable"
             return payload
@@ -299,6 +305,18 @@ def stories(
     if category and category.lower() != "all":
         where.append("category = ?")
         params.append(category)
+    if source:
+        where.append(
+            "id IN (SELECT cluster_id FROM articles WHERE cluster_id IS NOT NULL AND source_id IN "
+            "(SELECT id FROM sources WHERE id = ? OR name = ?))"
+        )
+        params.extend([source, source])
+    if since:
+        where.append("last_published >= ?")
+        params.append(since)
+    if until:
+        where.append("last_published <= ?")
+        params.append(until)
     if q:
         like = f"%{q.strip()}%"
         where.append(
@@ -311,12 +329,21 @@ def stories(
         params.extend([like, like, like, like])
     clause = " AND ".join(where)
     order = "source_count DESC, last_published DESC" if sort == "coverage" else "last_published DESC"
+    params_order: List = []
+    if sort == "relevance" and q:
+        # SQLite has no ts_rank, so rank on where the term appears: a headline hit
+        # outranks a summary hit, and coverage breaks the tie.
+        order = (
+            "(CASE WHEN title LIKE ? THEN 2 ELSE 0 END) + (CASE WHEN summary LIKE ? THEN 1 ELSE 0 END) "
+            "DESC, source_count DESC, last_published DESC"
+        )
+        params_order = [f"%{q.strip()}%", f"%{q.strip()}%"]
 
     with db.connect() as conn:
         total = conn.execute(f"SELECT COUNT(*) AS n FROM clusters WHERE {clause}", params).fetchone()["n"]
         rows = conn.execute(
             f"SELECT * FROM clusters WHERE {clause} ORDER BY {order} LIMIT ? OFFSET ?",
-            params + [limit, offset],
+            params + params_order + [limit, offset],
         ).fetchall()
         stories_payload = []
         if rows:
@@ -351,8 +378,145 @@ def stories(
         "query": q or "",
         "category": category or "all",
         "sort": sort,
+        "filters": {"source": source or "", "since": since or "", "until": until or ""},
         "stories": stories_payload,
         "source": "cache",
+    }
+
+
+def _corpus_for_analysis(limit: int = 400) -> List[Dict]:
+    """Recent stories for endpoints that compare stories with each other.
+
+    Bounded on purpose: related-story ranking and the digest read a window of the
+    corpus rather than all of it, and each response says how many stories were
+    considered, so a reader can see the bound instead of assuming one.
+    """
+    if pg.available():
+        try:
+            return pg.stories(limit=limit, offset=0)["stories"]
+        except Exception as exc:  # noqa: BLE001 - the cache can still answer
+            log.error("durable read FAILED for an analysis endpoint, using the cache: %s", exc)
+    with db.connect() as conn:
+        rows = conn.execute(
+            "SELECT * FROM clusters ORDER BY last_published DESC LIMIT ?", [limit]
+        ).fetchall()
+        if not rows:
+            return []
+        ids = [row["id"] for row in rows]
+        placeholders = ",".join("?" for _ in ids)
+        article_rows = conn.execute(
+            f"SELECT * FROM articles WHERE cluster_id IN ({placeholders})", ids
+        ).fetchall()
+        grouped: Dict[str, List] = {}
+        for article in article_rows:
+            grouped.setdefault(article["cluster_id"], []).append(article)
+        source_map = _sources_map()
+        return [
+            _story_payload(row, grouped.get(row["id"], []), source_map, include_articles=False)
+            for row in rows
+        ]
+
+
+@app.get("/api/stories/{story_id}/related")
+def related_stories(story_id: str, limit: int = Query(6, ge=1, le=12)) -> Dict:
+    """Stories that share headline terms with this one.
+
+    Lexical, not semantic: it reports which terms matched and how many stories it
+    looked at, so nobody mistakes this for a recommendation model.
+    """
+    corpus = _corpus_for_analysis(400)
+    target = next((story for story in corpus if story["id"] == story_id), None)
+    if target is None:
+        raise HTTPException(status_code=404, detail="story not found")
+    terms = set(tokenize(target.get("title") or ""))
+    related = []
+    for story in corpus:
+        if story["id"] == story_id:
+            continue
+        shared = terms & set(tokenize(story.get("title") or ""))
+        if len(shared) < 2:
+            continue
+        score = len(shared) / max(1, len(terms))
+        if score < 0.2:
+            continue
+        related.append(
+            {
+                "id": story["id"],
+                "title": story.get("title"),
+                "category": story.get("category"),
+                "last_published": story.get("last_published"),
+                "source_count": story.get("source_count"),
+                "score": round(score, 3),
+                "shared_terms": sorted(shared),
+            }
+        )
+    related.sort(key=lambda item: (item["score"], item["last_published"] or ""), reverse=True)
+    return {
+        "story_id": story_id,
+        "considered": len(corpus),
+        "method": "shared headline terms: at least two, and at least a fifth of this headline's terms",
+        "related": related[:limit],
+    }
+
+
+@app.get("/api/digest")
+def digest(
+    period: str = Query("daily", pattern="^(daily|weekly)$"),
+    limit: int = Query(5, ge=1, le=10),
+) -> Dict:
+    """A period's stories grouped by topic, built from the corpus itself.
+
+    The window applies to each story's latest publication time, which the payload
+    states. Nothing is summarised by a model and no story is invented: an empty
+    window returns an empty digest together with the window it searched.
+    """
+    hours = 24 if period == "daily" else 168
+    now = datetime.now(timezone.utc)
+    start = now - timedelta(hours=hours)
+    corpus = _corpus_for_analysis(400)
+    in_window = []
+    for story in corpus:
+        published = parse_iso_safe(story.get("last_published"))
+        if published is None or published < start:
+            continue
+        in_window.append(story)
+
+    grouped: Dict[str, List[Dict]] = defaultdict(list)
+    for story in in_window:
+        grouped[story.get("category") or "Uncategorised"].append(story)
+
+    sections = []
+    for name in sorted(grouped, key=lambda key: (-len(grouped[key]), key)):
+        stories = sorted(
+            grouped[name],
+            key=lambda story: (story.get("source_count") or 0, story.get("last_published") or ""),
+            reverse=True,
+        )
+        sections.append(
+            {
+                "category": name,
+                "stories_in_window": len(stories),
+                "stories": [
+                    {
+                        "id": story["id"],
+                        "title": story.get("title"),
+                        "last_published": story.get("last_published"),
+                        "source_count": story.get("source_count"),
+                        "sources": (story.get("sources") or [])[:4],
+                    }
+                    for story in stories[:limit]
+                ],
+            }
+        )
+
+    return {
+        "period": period,
+        "window_start": start.isoformat(timespec="seconds"),
+        "generated_at": now.isoformat(timespec="seconds"),
+        "window_rule": "stories whose latest article was published inside the window",
+        "stories_in_window": len(in_window),
+        "considered": len(corpus),
+        "sections": sections,
     }
 
 

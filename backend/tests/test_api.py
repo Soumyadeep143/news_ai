@@ -112,3 +112,97 @@ def test_refresh_is_guarded_while_running(clean_db, api_client, monkeypatch):
 
     monkeypatch.setattr(ingest, "refresh_async", lambda trigger="manual": False)
     assert api_client.post("/api/refresh").status_code == 409
+
+
+def test_source_filter_uses_the_publishers_in_the_story(clean_db, api_client):
+    seed()
+    wired = api_client.get("/api/stories", params={"source": "WIRED"}).json()
+    assert wired["total"] == 1
+    assert wired["filters"]["source"] == "WIRED"
+    # A publisher that is not in the story must not match it.
+    assert api_client.get("/api/stories", params={"source": "The Verge"}).json()["total"] == 0
+
+
+def test_date_filters_bound_the_publication_time(clean_db, api_client):
+    seed()
+    inside = api_client.get("/api/stories", params={"since": "2026-12-13T00:00:00+00:00"}).json()
+    assert inside["total"] == 1
+    after = api_client.get("/api/stories", params={"since": "2026-12-14T00:00:00+00:00"}).json()
+    assert after["total"] == 0, "a story published before the window must not appear in it"
+    before = api_client.get("/api/stories", params={"until": "2026-12-12T00:00:00+00:00"}).json()
+    assert before["total"] == 0
+
+
+def test_relevance_sort_ranks_a_headline_hit_above_a_newer_summary_hit(clean_db, api_client):
+    seed()
+    db.insert_articles(
+        [
+            {
+                "id": "a-3",
+                "url": "https://example.com/3",
+                "canonical_url": "https://example.com/3",
+                "title": "A quiet week in enterprise software",
+                "summary": "Analysts mention Nvidia once, in passing, in a long note about budgets.",
+                "author": None,
+                "source_id": "cnbc",
+                "category": "Industry",
+                "published_at": "2026-12-13T23:00:00+00:00",
+                "image_url": None,
+                "image_source": "none",
+                "fetched_at": db.iso(db.utcnow()),
+            }
+        ]
+    )
+    stored = db.articles_since(12)
+    db.replace_clusters(cluster_articles(stored))
+    body = api_client.get("/api/stories", params={"q": "Nvidia", "sort": "relevance"}).json()
+    assert body["total"] >= 2
+    first = body["stories"][0]
+    assert "Nvidia" in first["title"], f"the headline hit should rank first, got {first['title']!r}"
+
+
+def test_related_stories_share_headline_terms_and_report_their_method(clean_db, api_client):
+    seed()
+    db.insert_articles(
+        [
+            {
+                "id": "a-9",
+                "url": "https://example.com/9",
+                "canonical_url": "https://example.com/9",
+                "title": "Nvidia faces questions about chip export rules",
+                "summary": "Export rules for chips are under review.",
+                "author": None,
+                "source_id": "wired",
+                "category": "Policy",
+                "published_at": "2026-12-13T12:00:00+00:00",
+                "image_url": None,
+                "image_source": "none",
+                "fetched_at": db.iso(db.utcnow()),
+            }
+        ]
+    )
+    stored = db.articles_since(12)
+    db.replace_clusters(cluster_articles(stored))
+    stories = api_client.get("/api/stories").json()["stories"]
+    target = next(story for story in stories if "smuggling" in story["title"].lower())
+    body = api_client.get(f"/api/stories/{target['id']}/related").json()
+    assert body["considered"] >= 2
+    assert body["related"], "two Nvidia headlines should find each other"
+    match = body["related"][0]
+    assert "nvidia" in match["shared_terms"]
+    assert 0 < match["score"] <= 1
+    assert api_client.get("/api/stories/st-missing/related").status_code == 404
+
+
+def test_digest_reports_its_window_and_groups_by_topic(clean_db, api_client):
+    seed()
+    body = api_client.get("/api/digest", params={"period": "weekly"}).json()
+    assert body["period"] == "weekly"
+    assert body["window_rule"]
+    assert body["considered"] >= 1
+    # The seeded story is from 2026-12-13; inside a week of "now" only if now is near it.
+    for section in body["sections"]:
+        assert section["stories_in_window"] >= len(section["stories"])
+        for story in section["stories"]:
+            assert story["id"].startswith("st-")
+    assert api_client.get("/api/digest", params={"period": "hourly"}).status_code == 422

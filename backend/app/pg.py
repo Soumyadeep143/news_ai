@@ -195,8 +195,23 @@ def write_corpus(clusters: Sequence[Dict], articles: Sequence[Dict], now: str) -
     return {"articles": written_articles, "clusters": len(clusters)}
 
 
-def stories(category=None, query=None, sort="latest", min_sources=1, limit=24, offset=0) -> Dict:
-    """Serve a page of stories straight from Postgres."""
+def stories(
+    category=None,
+    query=None,
+    sort="latest",
+    min_sources=1,
+    limit=24,
+    offset=0,
+    source=None,
+    since=None,
+    until=None,
+) -> Dict:
+    """Serve a page of stories straight from Postgres.
+
+    Filters run in the database, not over a fetched page, so a filtered view is
+    honest at any offset: `source` matches a publisher name in the story payload,
+    and `since`/`until` bound the story's last publication time.
+    """
     where = ["source_count >= %s"]
     params: List = [min_sources]
     if category and category.lower() != "all":
@@ -205,15 +220,33 @@ def stories(category=None, query=None, sort="latest", min_sources=1, limit=24, o
     if query:
         where.append("(title ILIKE %s OR summary ILIKE %s)")
         params.extend([f"%{query.strip()}%", f"%{query.strip()}%"])
+    if source:
+        where.append("EXISTS (SELECT 1 FROM jsonb_array_elements_text(payload->'sources') AS s WHERE s = %s)")
+        params.append(source)
+    if since:
+        where.append("last_published >= %s")
+        params.append(since)
+    if until:
+        where.append("last_published <= %s")
+        params.append(until)
     clause = " AND ".join(where)
     order = "source_count DESC, last_published DESC" if sort == "coverage" else "last_published DESC"
+    order_params: List = []
+    if sort == "relevance" and query:
+        # Rank the matches instead of listing them by recency. A search that returns
+        # the newest weak match above an older exact one is not a search.
+        order = (
+            "ts_rank(to_tsvector('english', coalesce(title, '') || ' ' || coalesce(summary, '')), "
+            "websearch_to_tsquery('english', %s)) DESC, last_published DESC"
+        )
+        order_params = [query.strip()]
     with connect() as conn:
         with conn.cursor() as cur:
             cur.execute(f"SELECT COUNT(*) FROM {SCHEMA}.clusters WHERE {clause}", params)
             total = cur.fetchone()[0]
             cur.execute(
                 f"SELECT payload FROM {SCHEMA}.clusters WHERE {clause} ORDER BY {order} LIMIT %s OFFSET %s",
-                params + [limit, offset],
+                params + order_params + [limit, offset],
             )
             rows = [row[0] for row in cur.fetchall()]
     return {
