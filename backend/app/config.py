@@ -20,8 +20,12 @@ FEED_WINDOW_DAYS = int(os.environ.get("NEWS_WINDOW_DAYS", "12"))
 #   exits the worker, because a wedged thread cannot be killed from inside the process and a
 #   restart is the only thing that clears it.
 INGEST_STALL_MINUTES = int(os.environ.get("NEWS_INGEST_STALL_MINUTES", "45"))
-INGEST_MAX_MINUTES = int(os.environ.get("NEWS_INGEST_MAX_MINUTES", "20"))
-INGEST_WATCHDOG_EXIT = os.environ.get("NEWS_INGEST_WATCHDOG_EXIT", "1") not in {"0", "false", "no"}
+INGEST_MAX_MINUTES = int(os.environ.get("NEWS_INGEST_MAX_MINUTES", "30"))
+# Off by default. A normal cold run on a free instance spends minutes fetching feeds and then
+# fetching article pages for images, so a watchdog that exits the worker is a restart loop
+# waiting to happen; an operator turns it on with NEWS_INGEST_WATCHDOG_EXIT=1 when a wedge is
+# suspected. The stall reaper below is what keeps the status honest either way.
+INGEST_WATCHDOG_EXIT = os.environ.get("NEWS_INGEST_WATCHDOG_EXIT", "0") in {"1", "true", "yes"}
 
 # Re-clustering and ingestion cadence, in minutes.
 REFRESH_MINUTES = int(os.environ.get("NEWS_REFRESH_MINUTES", "20"))
