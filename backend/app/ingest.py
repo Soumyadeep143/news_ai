@@ -276,6 +276,19 @@ def fill_missing_images(budget: int) -> int:
     return counter["found"]
 
 
+def classify_feed(status: str, items_seen: int) -> str:
+    """A 200 with nothing in it is not a healthy feed.
+
+    Nothing else in the app would notice: the source keeps reading "ok" while contributing no
+    article, which is how a dashboard ends up claiming every feed is fine while some are silent.
+    "empty" is counted as a failure so the run totals still add up, and the reason stored with it
+    names what happened.
+    """
+    if status == "ok" and items_seen == 0:
+        return "empty"
+    return status
+
+
 def feed_is_due(streak: int, last_attempt: Optional[str], now: datetime, refresh_minutes: int) -> bool:
     """Backoff rule: a feed failing three cycles running waits 1, 2, 4 … up to 12 cycles.
 
@@ -383,17 +396,29 @@ def run_ingest(trigger: str = "manual") -> Dict:
 
                 peak_articles = max(peak_articles, sum(len(articles) for _, (articles, *_rest) in results))
                 for source, (articles, status, http_status, items_seen, filtered) in results:
+                    # A 200 with nothing in it is not a healthy feed. Nothing else in the app would
+                    # ever notice: the source keeps reading "ok" while contributing no article, so
+                    # the dashboard's "31 feeds ok" was a claim the data did not support.
+                    status = classify_feed(status, items_seen)
                     if status == "ok":
                         summary["feeds_ok"] += 1
                         summary["articles_new"] += db.insert_articles(articles)
                     else:
                         summary["feeds_failed"] += 1
+                        if status == "empty":
+                            summary["feeds_empty"] = summary.get("feeds_empty", 0) + 1
                     summary["articles_seen"] += items_seen
                     summary["filtered_out"] += filtered
+                    if status == "ok":
+                        reason = None
+                    elif status == "empty":
+                        reason = "HTTP 200, but the feed contained no entries"
+                    else:
+                        reason = f"HTTP {http_status}"
                     db.record_feed_status(
                         source["id"],
                         status,
-                        None if status == "ok" else f"HTTP {http_status}",
+                        reason,
                         http_status,
                         items_seen,
                     )
