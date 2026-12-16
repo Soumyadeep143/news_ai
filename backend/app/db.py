@@ -380,6 +380,27 @@ def finish_ingest_run(run_id: int, **fields) -> None:
         )
 
 
+def reap_stalled_runs(max_age_minutes: int, reason: str) -> int:
+    """Record runs that never finished as failed, and say why.
+
+    A run is written as 'running' before the work starts and updated when it ends. If the
+    process stops in between, or the worker wedges, the row stays 'running' for ever:
+    /api/status then reports a refresh in progress that will never finish, and the page cannot
+    tell busy from dead. This marks those rows failed and returns how many it changed. Nothing
+    is deleted, so the gap stays visible in the history.
+    """
+    cutoff = iso(utcnow() - timedelta(minutes=max_age_minutes))
+    with connect() as conn:
+        cur = conn.execute(
+            """
+            UPDATE ingest_runs SET status = 'failed', finished_at = ?, detail = ?
+            WHERE status = 'running' AND started_at < ?
+            """,
+            (iso(utcnow()), reason, cutoff),
+        )
+        return cur.rowcount
+
+
 def last_runs(limit: int = 5) -> List[sqlite3.Row]:
     with connect() as conn:
         return conn.execute(

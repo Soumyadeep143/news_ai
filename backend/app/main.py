@@ -191,6 +191,15 @@ def health() -> Dict:
 
 @app.get("/api/status")
 def status() -> Dict:
+    # A run that never recorded a finish is reported as failed rather than as a refresh in
+    # progress, so the page never shows a spinner for work nobody is doing.
+    try:
+        db.reap_stalled_runs(
+            config.INGEST_STALL_MINUTES,
+            "stalled: the process that started this run stopped before it finished",
+        )
+    except Exception:  # noqa: BLE001 - status must still answer if the reaper cannot write
+        log.exception("could not reap stalled ingest runs")
     runs = [
         {
             "id": run["id"],
@@ -205,7 +214,16 @@ def status() -> Dict:
         }
         for run in db.last_runs(5)
     ]
-    return {"ingest": ingest.state(), "runs": runs, "refresh_minutes": config.REFRESH_MINUTES}
+    state = ingest.state()
+    latest = runs[0] if runs else None
+    return {
+        "ingest": state,
+        "runs": runs,
+        # The dashboard reads this: a run left open past the stall window means the refresh
+        # loop is not doing anything, which is a different thing from a refresh under way.
+        "stalled": bool(latest and latest["status"] == "running" and not state.get("running")),
+        "refresh_minutes": config.REFRESH_MINUTES,
+    }
 
 
 @app.get("/api/sources")

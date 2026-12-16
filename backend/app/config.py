@@ -10,6 +10,19 @@ DB_PATH = Path(os.environ.get("NEWS_DB_PATH", "data/news.db"))
 # How far back the feed window reaches when a story is listed.
 FEED_WINDOW_DAYS = int(os.environ.get("NEWS_WINDOW_DAYS", "12"))
 
+# A run that never records a finish is a lie in /api/status: the page shows a refresh in
+# progress forever and every later refresh is refused as busy. On 16 December a run started at
+# 08:47 and was still "running" five and a half hours later. Two settings bound that.
+#
+# STALL_MINUTES: how old a "running" row may be before it is recorded as failed. The row keeps
+#   its start time and gains the reason, so the gap stays visible in the history.
+# MAX_MINUTES: the wall clock budget for one run. Past it the watchdog records the failure and
+#   exits the worker, because a wedged thread cannot be killed from inside the process and a
+#   restart is the only thing that clears it.
+INGEST_STALL_MINUTES = int(os.environ.get("NEWS_INGEST_STALL_MINUTES", "45"))
+INGEST_MAX_MINUTES = int(os.environ.get("NEWS_INGEST_MAX_MINUTES", "20"))
+INGEST_WATCHDOG_EXIT = os.environ.get("NEWS_INGEST_WATCHDOG_EXIT", "1") not in {"0", "false", "no"}
+
 # Re-clustering and ingestion cadence, in minutes.
 REFRESH_MINUTES = int(os.environ.get("NEWS_REFRESH_MINUTES", "20"))
 

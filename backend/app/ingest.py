@@ -5,6 +5,7 @@ import hashlib
 import html
 import json
 import logging
+import os
 import re
 import threading
 from concurrent.futures import ThreadPoolExecutor
@@ -41,7 +42,9 @@ IMG_SRC_RE = re.compile(r'<img[^>]+src=["\']([^"\']+)["\']', re.IGNORECASE)
 
 _refresh_lock = threading.Lock()
 _state_lock = threading.Lock()
-_state = {"running": False, "last_error": None, "last_finished": None, "last_summary": None}
+_state = {"running": False, "last_error": None, "last_finished": None, "last_summary": None,
+          "started_at": None}
+_run_done = threading.Event()
 
 
 def canonicalize(url: str) -> str:
@@ -285,15 +288,54 @@ def feed_is_due(streak: int, last_attempt: Optional[str], now: datetime, refresh
     return now - db.parse_iso(last_attempt) >= timedelta(minutes=wait_minutes)
 
 
+def _start_watchdog(run_id: int) -> None:
+    """Fail the run and restart the worker if it overruns its budget.
+
+    A thread blocked on a socket or a lock cannot be cancelled from inside Python, so the only
+    honest recovery is to record the failure and let the platform start a clean process. A
+    normal run sets the event in run_ingest's finally block and never reaches the exit.
+    """
+    budget = max(1, config.INGEST_MAX_MINUTES) * 60
+
+    def watch() -> None:
+        if _run_done.wait(timeout=budget):
+            return
+        detail = (
+            f"watchdog: run exceeded {config.INGEST_MAX_MINUTES} minutes and was abandoned; "
+            "the worker exits so the platform restarts it"
+        )
+        log.error("ingest run %s %s", run_id, detail)
+        try:
+            db.finish_ingest_run(run_id, status="failed", detail=detail)
+        except Exception:  # noqa: BLE001 - the exit matters more than the bookkeeping
+            log.exception("could not record the watchdog failure for run %s", run_id)
+        with _state_lock:
+            _state["running"] = False
+            _state["last_error"] = detail
+        if config.INGEST_WATCHDOG_EXIT:
+            os._exit(1)
+
+    threading.Thread(target=watch, name="ingest-watchdog", daemon=True).start()
+
+
 def run_ingest(trigger: str = "manual") -> Dict:
     """Fetch every feed, store what is new, re-cluster, then look for images."""
     if not _refresh_lock.acquire(blocking=False):
         return {"status": "busy", "detail": "a refresh is already running"}
     with _state_lock:
         _state["running"] = True
+        _state["started_at"] = db.iso(db.utcnow())
     db.init_db()
+    # Close out any run a previous process never finished before starting a new one: the row
+    # is what /api/status reads, and a stale one reports a refresh nobody is doing.
+    db.reap_stalled_runs(
+        config.INGEST_STALL_MINUTES,
+        "stalled: the process that started this run stopped before it finished",
+    )
     db.sync_sources()
     run_id = db.start_ingest_run()
+    _run_done.clear()
+    _start_watchdog(run_id)
     summary = {
         "trigger": trigger,
         "feeds_ok": 0,
@@ -446,6 +488,7 @@ def run_ingest(trigger: str = "manual") -> Dict:
             _state["last_error"] = str(exc)
         return {"status": "error", "detail": str(exc)}
     finally:
+        _run_done.set()
         with _state_lock:
             _state["running"] = False
         _refresh_lock.release()
